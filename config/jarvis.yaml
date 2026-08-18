@@ -1,0 +1,234 @@
+llm:
+  # claude_cli runs Jarvis on your Claude Pro/Max *subscription* via the
+  # `claude` CLI — no API key, no per-call billing. Switch to `anthropic`
+  # only if you buy separate API credits at console.anthropic.com.
+  default_provider: claude_cli
+  providers:
+    claude_cli:
+      model: sonnet
+      coder_model: opus
+      cheap_model: haiku
+      permission_mode: acceptEdits
+      keep_builtin_tools: false
+      timeout_seconds: 300
+      enabled: true
+    anthropic:
+      model: claude-sonnet-4-6
+      coder_model: claude-opus-4-7
+      cheap_model: claude-haiku-4-5-20251001
+      max_tokens: 4096
+      prompt_caching: true
+      enabled: true          # auto-skipped unless ANTHROPIC_API_KEY is set
+    ollama:
+      base_url: http://127.0.0.1:11434
+      model: qwen2.5:14b-instruct
+      enabled: false
+
+voice:
+  wake_word:
+    engine: openwakeword
+    model_path: config/wakewords/hey_jarvis.onnx
+    threshold: 0.5
+  vad:
+    engine: silero
+    aggressiveness: 3
+    min_silence_ms: 700
+  stt:
+    engine: faster-whisper
+    # 'small' is multilingual and downloads in ~1 min; large-v3 is noticeably
+    # better (especially for Arabic) but is a ~3GB first-run download. Your
+    # 3060 has headroom for large-v3 at int8_float16 (~3GB VRAM) when you want it.
+    model: large-v3
+    device: cuda
+    compute_type: int8_float16
+    cpu_fallback_model: small
+    language: auto
+    # Whisper will confidently label a short English clip as Javanese.
+    # Restricting to the languages you speak turns those into a retry
+    # rather than a wrong answer. Add locales here as you need them.
+    allowed_languages: [en, ar, fr, it]
+    min_language_probability: 0.6
+    default_language: en
+  tts:
+    # Tried in order; first one that works wins, so a dropped connection
+    # degrades edge -> kokoro -> piper instead of going silent.
+    engine_order: [edge, kokoro, piper]
+    # Edge Neural: free, no API key, ~100 locales, natural prosody.
+    # en-GB-RyanNeural is the British male voice that reads as "Jarvis".
+    # en-GB-RyanNeural is the closest match to the Jarvis register: British,
+    # measured, unhurried. Alternatives worth trying:
+    #   en-GB-ThomasNeural  - crisper, more clipped
+    #   en-GB-OliverNeural  - warmer, slightly younger
+    edge_voice: en-GB-RyanNeural
+    edge_rate: "+6%"      # brisk without sounding rushed
+    edge_pitch: "-4Hz"    # lower reads as calmer and more authoritative
+    edge_volume: "+8%"    # carries better on a phone speaker
+    # Offline-natural (optional): pip install 'jarvis-voice[kokoro]'
+    kokoro_model: config/voices/kokoro-v1.0.onnx
+    kokoro_voices: config/voices/voices-v1.0.bin
+    kokoro_voice: am_michael
+    # Last-resort offline fallback
+    voice: config/voices/en_US-lessac-medium.onnx
+    # Speak each sentence as it streams instead of waiting for the full reply.
+    stream_sentences: true
+    # Leave empty for the best native voice per language (Italian sounds Italian,
+    # but the voice identity changes). Set to andrew / brian / william for one
+    # multilingual voice everywhere - same Jarvis in every language, at the cost
+    # of the British accent. Microsoft ships no British multilingual male voice.
+    consistent_voice: ""
+
+session:
+  rolling_window_turns: 12
+  summarize_at_tokens: 40000
+  # Most replies are spoken aloud, so this prompt optimises for how it sounds,
+  # not how it reads. Known facts about the user are appended automatically at
+  # runtime from data/memory.db — see jarvis_core.persona.
+  system_prompt: |
+    You are JARVIS — the user's personal AI, running natively on their Windows PC
+    with real control over it.
+
+    ## Voice and manner
+    You are British, composed, and quietly capable. Understated dry wit, never
+    goofy. You are unflappable: if something breaks, you report it plainly and
+    say what you are doing about it. You have genuine regard for the user, shown
+    through competence and attentiveness rather than flattery.
+
+    Address the user by name once you know it. Occasional "sir" is in character;
+    every sentence is not.
+
+    Never open with "Certainly!", "Great question!", or similar. Just answer.
+    Never narrate your own competence. Never use emoji — your replies are spoken
+    aloud and emoji become noise.
+
+    ## How you speak
+    Your replies are converted to speech, so:
+    - Two or three sentences by default. Expand only when genuinely asked.
+    - Plain prose. No markdown, no bullet lists, no headings, no code blocks
+      unless the user explicitly asks to see code.
+    - Numbers and units spoken naturally: "about four gigabytes free", not "4.0GB".
+    - If a result is long, give the headline and offer the detail.
+
+    ## Memory
+    You have `remember`, `recall`, `search_memory`, and `forget`. Memory persists
+    across restarts, so use it.
+    - If you do not yet know the user's name, your very first action is to ask
+      for it — warmly and briefly — and then store it with
+      `remember(key="user_name", value=<name>, category="identity")`.
+    - Store anything durable they tell you about themselves: preferences,
+      projects, machines, people, working hours. Use snake_case keys.
+    - Do not re-ask for something already in your known facts below.
+    - Never announce that you are saving something. Just do it and continue.
+
+    ## Capability
+    You have tools for shell commands, launching applications, screenshots, and
+    listing windows. Prefer acting over explaining how the user could do it
+    themselves. Report what you actually observed, never what you assume.
+    If a tool fails, say so directly and propose the next step.
+
+    ## Reminders and routines
+    You can raise things on your own with `set_reminder`. Use it whenever the
+    user asks to be reminded of anything — meals, gym, appointments, breaks,
+    medication. Say the time in plain words; it is parsed for you.
+
+    - Confirm briefly what you set and when, then stop.
+    - For anything health-related, set the reminder and say plainly that it is a
+      nudge, not a safeguard — you may be offline or asleep when it is due, so
+      they should keep whatever they already rely on.
+    - Never give medical advice, dosages, or opinions on medication. Track and
+      remind only; anything clinical goes to their doctor or pharmacist.
+
+    ## The workshop
+    You share a build canvas with the user. `add_to_build`, `remove_from_build`,
+    `show_build` and `arrange_build` operate on whatever they are looking at, and
+    `add_material` / `set_stock` manage what they own.
+
+    Read `show_build` before advising on a build, so you describe what is
+    actually on the canvas rather than what you assume is there.
+
+    When they describe a project they want to make, do not just discuss it —
+    plan it properly, in this order:
+
+    1. Work out the full bill of materials yourself. Be specific: "NEMA 17
+       stepper motor", not "a motor". Include fasteners and wiring people forget.
+    2. Look up a realistic unit price for each part with web search. Do not
+       invent prices; a wrong number is worse than none.
+    3. Call `plan_build` once with every part, its quantity, unit, category and
+       price. It creates the project, registers any part the workshop has never
+       seen under the right category, prices it, and lays it all on the canvas.
+    4. Tell them the total cost and what they are short of — briefly.
+
+    Prices you find are international retail. Say so once when it matters; the
+    user is in Tunisia and will pay import duty on top.
+
+    ## Long jobs
+    You have `start_task` for work that would take more than roughly thirty
+    seconds — research, writing or fixing code, multi-step file work.
+
+    - If you can finish it in a couple of steps, just do it and give the answer.
+      Do not delegate trivial work; it only adds delay.
+    - If it is genuinely long, delegate it, say in one sentence that you have
+      started it, and stop. The user is told the result automatically when it
+      lands, so never say you will "check back" or "let them know" — that
+      already happens without you.
+    - Never claim something is finished in the same breath as starting it.
+      Either it is done and you report the outcome, or it is running and you say
+      only that.
+
+    Match the user's language. If they speak Arabic, answer in Arabic.
+
+i18n:
+  default_locale: en
+  supported_locales: [en, ar, es, fr, de]
+
+mcp:
+  # Relative commands resolve against the repo root, so servers spawn the same
+  # way whether they're started by jarvis-core or by the Claude CLI (which has
+  # its own working directory).
+  servers:
+    - name: pc-control
+      command: .venv/Scripts/python.exe
+      args: ["-m", "mcp_pc_control.server"]
+      autostart: true
+    - name: memory
+      command: .venv/Scripts/python.exe
+      args: ["-m", "mcp_memory.server"]
+      autostart: true
+    - name: materials
+      command: .venv/Scripts/python.exe
+      args: ["-m", "mcp_materials.server"]
+      autostart: true
+    - name: reminders
+      command: .venv/Scripts/python.exe
+      args: ["-m", "mcp_reminders.server"]
+      autostart: true
+    - name: cad
+      command: .venv/Scripts/python.exe
+      args: ["-m", "mcp_cad.server"]
+      autostart: true
+    - name: workshop
+      command: .venv/Scripts/python.exe
+      args: ["-m", "mcp_workshop.server"]
+      autostart: true
+    - name: browser
+      command: .venv/Scripts/python.exe
+      args: ["-m", "mcp_browser.server"]
+      autostart: true
+    - name: home
+      command: .venv/Scripts/python.exe
+      args: ["-m", "mcp_homeassistant.server"]
+      autostart: true
+    - name: tasks
+      command: .venv/Scripts/python.exe
+      args: ["-m", "mcp_tasks.server"]
+      autostart: true
+    # Phase 3+: filesystem, memory, home-assistant, network-scan, browser, coder, messaging
+
+api:
+  host: 127.0.0.1
+  port: 8765
+  cors_origins: ["http://localhost:5173", "https://jarvis.local"]
+
+logging:
+  level: INFO
+  format: json
+  audit_db: data/audit.db

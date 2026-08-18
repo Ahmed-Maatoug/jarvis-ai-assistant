@@ -1,0 +1,58 @@
+[project]
+name = "jarvis"
+version = "0.1.0"
+description = "Personal AI assistant — voice, PWA, MCP-driven"
+requires-python = ">=3.12,<3.13"
+
+[tool.uv.workspace]
+members = [
+    "apps/core",
+    "apps/voice",
+    "apps/hotkey",
+    "services/mcp-pc-control",
+    "services/mcp-memory",
+    "services/mcp-tasks",
+    "services/mcp-materials",
+    "services/mcp-reminders",
+    "services/mcp-cad",
+    "services/mcp-workshop",
+    "services/mcp-browser",
+    "services/mcp-homeassistant",
+    "packages/shared-py",
+]
+# Additional MCP servers added in later phases:
+#   services/mcp-filesystem       (Phase 3)
+#   services/mcp-home-assistant   (Phase 4)
+#   services/mcp-network-scan     (Phase 4)
+#   services/mcp-browser          (Phase 5)
+#   services/mcp-coder            (Phase 5)
+#   services/mcp-messaging        (Phase 6)
+
+[tool.uv.sources]
+jarvis-shared = { workspace = true }
+jarvis-core = { workspace = true }
+jarvis-voice = { workspace = true }
+jarvis-hotkey = { workspace = true }
+mcp-pc-control = { workspace = true }
+mcp-memory = { workspace = true }
+mcp-tasks = { workspace = true }
+mcp-materials = { workspace = true }
+mcp-reminders = { workspace = true }
+mcp-cad = { workspace = true }
+mcp-workshop = { workspace = true }
+mcp-browser = { workspace = true }
+mcp-homeassistant = { workspace = true }
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.24",
+    "pytest-cov>=5.0",
+    "ruff>=0.7",
+    "honcho>=2.0",
+]
+
+[tool.uv]
+# Jarvis is Windows-first. Restrict the universal resolver to Windows so
+# it doesn't pull Linux-only wheels (e.g. openwakeword's tflite-runtime).
+environments = ["sys_platform == 'win32'"]

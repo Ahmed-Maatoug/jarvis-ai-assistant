@@ -1,0 +1,191 @@
+"""mcp-cad — describe a part, get something printable.
+
+The loop this enables: say what you need, Jarvis writes the OpenSCAD, compiles
+it to STL, looks at a render of its own output, and tells you what it weighs.
+When something is wrong you say so in words and it edits the script, because the
+design is code rather than a mesh.
+
+Jarvis writes the OpenSCAD itself — that is the half a language model is good at.
+This server only compiles, renders and measures.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import json
+import os
+from datetime import datetime, timezone
+from pathlib import Path
+
+from mcp.server import Server
+from mcp.server.stdio import stdio_server
+from mcp.types import ImageContent, TextContent, Tool
+
+from .openscad import (
+    estimate_filament_grams,
+    estimate_volume_cm3,
+    find_openscad,
+    render_preview,
+    render_stl,
+)
+
+app = Server("mcp-cad")
+DESIGNS = Path(os.environ.get("JARVIS_DESIGNS_DIR", "data/designs"))
+DESIGNS.mkdir(parents=True, exist_ok=True)
+
+
+def _safe_name(name: str) -> str:
+    cleaned = "".join(c if c.isalnum() or c in "-_" else "_" for c in name.strip())
+    return (cleaned or "part")[:60]
+
+
+@app.list_tools()
+async def list_tools() -> list[Tool]:
+    return [
+        Tool(
+            name="build_part",
+            description=(
+                "Compile OpenSCAD source into a printable STL and return a render of it.\n\n"
+                "You write the OpenSCAD yourself. Write it parametrically — put dimensions "
+                "in named variables at the top — so it can be adjusted later without a "
+                "rewrite. Use $fn=64 for smooth curves.\n\n"
+                "If compilation fails you get the exact error back; fix the script and "
+                "call again. Look at the returned image to check the result matches what "
+                "was asked for before telling the user it is done."
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string", "description": "Short name, e.g. 'motor-bracket'."},
+                    "scad": {"type": "string", "description": "Complete OpenSCAD source."},
+                    "notes": {"type": "string", "description": "What it is and key dimensions."},
+                },
+                "required": ["name", "scad"],
+            },
+        ),
+        Tool(
+            name="list_designs",
+            description="List parts that have been built, with their size and weight.",
+            inputSchema={"type": "object", "properties": {}},
+        ),
+        Tool(
+            name="get_design_source",
+            description="Read back the OpenSCAD source of a part, to modify it.",
+            inputSchema={
+                "type": "object",
+                "properties": {"name": {"type": "string"}},
+                "required": ["name"],
+            },
+        ),
+        Tool(
+            name="cad_status",
+            description="Check whether the CAD toolchain is available.",
+            inputSchema={"type": "object", "properties": {}},
+        ),
+    ]
+
+
+def _meta_path(name: str) -> Path:
+    return DESIGNS / f"{name}.json"
+
+
+async def _build(name: str, scad: str, notes: str) -> list[TextContent | ImageContent]:
+    name = _safe_name(name)
+    scad_path = DESIGNS / f"{name}.scad"
+    stl_path = DESIGNS / f"{name}.stl"
+    png_path = DESIGNS / f"{name}.png"
+    scad_path.write_text(scad, encoding="utf-8")
+
+    result = await asyncio.to_thread(render_stl, scad_path, stl_path)
+    if not result.ok:
+        return [
+            TextContent(
+                type="text",
+                text=f"BUILD FAILED for {name}. Fix the script and try again.\n\n{result.log}",
+            )
+        ]
+
+    volume = await asyncio.to_thread(estimate_volume_cm3, stl_path)
+    grams = estimate_filament_grams(volume) if volume else None
+
+    _meta_path(name).write_text(
+        json.dumps(
+            {
+                "name": name,
+                "notes": notes,
+                "volume_cm3": round(volume, 2) if volume else None,
+                "grams": grams,
+                "stl": str(stl_path),
+                "built_at": datetime.now(timezone.utc).isoformat(),
+            },
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+
+    summary = f"Built {name}. STL at {stl_path}."
+    if volume:
+        summary += f" Roughly {volume:.1f} cm3 of geometry, about {grams} g of PLA at 20% infill."
+
+    out: list[TextContent | ImageContent] = [TextContent(type="text", text=summary)]
+
+    preview = await asyncio.to_thread(render_preview, scad_path, png_path)
+    if preview.ok and png_path.exists():
+        # Returned as an image so the model can actually inspect its own output
+        # rather than trusting that the script did what it intended.
+        out.append(
+            ImageContent(
+                type="image",
+                data=base64.b64encode(png_path.read_bytes()).decode(),
+                mimeType="image/png",
+            )
+        )
+    return out
+
+
+@app.call_tool()
+async def call_tool(name: str, arguments: dict) -> list[TextContent | ImageContent]:
+    if name == "build_part":
+        return await _build(
+            arguments["name"], arguments["scad"], arguments.get("notes", "")
+        )
+
+    if name == "list_designs":
+        items = []
+        for meta in sorted(DESIGNS.glob("*.json")):
+            try:
+                items.append(json.loads(meta.read_text(encoding="utf-8")))
+            except Exception:  # noqa: BLE001
+                continue
+        text = json.dumps(items, indent=2) if items else "(nothing built yet)"
+        return [TextContent(type="text", text=text)]
+
+    if name == "get_design_source":
+        path = DESIGNS / f"{_safe_name(arguments['name'])}.scad"
+        text = path.read_text(encoding="utf-8") if path.exists() else "no such design"
+        return [TextContent(type="text", text=text)]
+
+    if name == "cad_status":
+        exe = find_openscad()
+        text = (
+            f"OpenSCAD found at {exe}. Ready to build."
+            if exe
+            else "OpenSCAD is not installed. Install with: winget install OpenSCAD.OpenSCAD"
+        )
+        return [TextContent(type="text", text=text)]
+
+    return [TextContent(type="text", text=f"[unknown tool: {name}]")]
+
+
+async def _amain() -> None:
+    async with stdio_server() as (read, write):
+        await app.run(read, write, app.create_initialization_options())
+
+
+def main() -> None:
+    asyncio.run(_amain())
+
+
+if __name__ == "__main__":
+    main()

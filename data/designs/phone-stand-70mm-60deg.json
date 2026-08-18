@@ -1,0 +1,8 @@
+{
+  "name": "phone-stand-70mm-60deg",
+  "notes": "Simple phone stand, 70mm wide, 60-degree viewing angle. Base plate, front lip cradles phone bottom, angled back support.",
+  "volume_cm3": 54.88,
+  "grams": 32.7,
+  "stl": "data\\designs\\phone-stand-70mm-60deg.stl",
+  "built_at": "2026-08-17T20:12:52.364780+00:00"
+}

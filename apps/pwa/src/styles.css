@@ -1,0 +1,227 @@
+@import 'tailwindcss';
+
+/* ── JARVIS design tokens ───────────────────────────────────────────────
+   Deep-space ground, arc-reactor cyan, Stark gold accent. Everything glows
+   because nothing in this interface is supposed to feel like paper.        */
+@theme {
+  --color-void: #00060a;
+  --color-deep: #00121a;
+  --color-panel: #041c26;
+  --color-cyan: #00d9ff;
+  --color-cyan-dim: #0a7c96;
+  --color-gold: #ffb340;
+  --color-danger: #ff3b5c;
+  --color-ok: #3bffb0;
+
+  --font-hud: 'Rajdhani', 'Chakra Petch', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Code', monospace;
+}
+
+:root {
+  color-scheme: dark;
+  --glow-cyan: 0 0 12px rgb(0 217 255 / 0.55), 0 0 40px rgb(0 217 255 / 0.18);
+  --glow-gold: 0 0 12px rgb(255 179 64 / 0.5), 0 0 36px rgb(255 179 64 / 0.15);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--color-void);
+  color: #cfefff;
+  font-family: var(--font-hud);
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+}
+
+/* ── Reusable HUD primitives ─────────────────────────────────────────── */
+
+.hud-panel {
+  position: relative;
+  background: linear-gradient(160deg, rgb(4 28 38 / 0.72), rgb(0 18 26 / 0.55));
+  border: 1px solid rgb(0 217 255 / 0.22);
+  backdrop-filter: blur(14px) saturate(1.3);
+  box-shadow:
+    inset 0 1px 0 rgb(0 217 255 / 0.14),
+    0 0 24px rgb(0 217 255 / 0.07);
+}
+
+/* Clipped corners read as "machined panel" rather than "web card". */
+.hud-clip {
+  clip-path: polygon(
+    14px 0,
+    100% 0,
+    100% calc(100% - 14px),
+    calc(100% - 14px) 100%,
+    0 100%,
+    0 14px
+  );
+}
+
+.hud-edge::before,
+.hud-edge::after {
+  content: '';
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-color: var(--color-cyan);
+  opacity: 0.85;
+}
+.hud-edge::before {
+  top: -1px;
+  left: -1px;
+  border-top: 2px solid;
+  border-left: 2px solid;
+}
+.hud-edge::after {
+  bottom: -1px;
+  right: -1px;
+  border-bottom: 2px solid;
+  border-right: 2px solid;
+}
+
+.text-glow {
+  text-shadow: var(--glow-cyan);
+}
+.text-glow-gold {
+  text-shadow: var(--glow-gold);
+}
+
+.tracking-hud {
+  letter-spacing: 0.22em;
+}
+
+/* Scanline + vignette overlay: sells the "projected hologram" read. */
+.crt-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 50;
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      rgb(0 217 255 / 0.035) 0px,
+      rgb(0 217 255 / 0.035) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    radial-gradient(ellipse at center, transparent 52%, rgb(0 6 10 / 0.82) 100%);
+  mix-blend-mode: screen;
+  animation: scan-drift 9s linear infinite;
+}
+
+@keyframes scan-drift {
+  from { background-position: 0 0, 0 0; }
+  to   { background-position: 0 3px, 0 0; }
+}
+
+/* Boot / transition sweep */
+@keyframes sweep-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); filter: blur(6px); }
+  to   { opacity: 1; transform: none; filter: none; }
+}
+.animate-sweep {
+  animation: sweep-in 620ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes pulse-ring {
+  0%   { transform: scale(1);    opacity: 0.55; }
+  70%  { transform: scale(1.85); opacity: 0; }
+  100% { transform: scale(1.85); opacity: 0; }
+}
+.animate-pulse-ring {
+  animation: pulse-ring 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes flicker {
+  0%, 100% { opacity: 1; }
+  48%      { opacity: 0.86; }
+  50%      { opacity: 0.62; }
+  52%      { opacity: 0.92; }
+}
+.animate-flicker {
+  animation: flicker 6.5s ease-in-out infinite;
+}
+
+/* ── TV mode ──────────────────────────────────────────────────────────
+   A television is a 10-foot display, so this is a different layout rather
+   than a scaled-up one: far larger type, fewer things on screen, and no
+   controls that assume you can reach the glass. Control comes from your
+   phone or your voice.
+
+   The inset accounts for overscan — many TVs crop several percent off every
+   edge, which would otherwise eat the corner brackets and status rail.      */
+body[data-surface='tv'] {
+  --tv-inset: 3.5vmin;
+  font-size: clamp(20px, 1.7vw, 30px);
+  cursor: none;                       /* no pointer on a TV */
+}
+
+body[data-surface='tv'] .tv-safe {
+  position: absolute;
+  inset: var(--tv-inset);
+}
+
+/* Transcript becomes the main event: centred, huge, only the last exchange. */
+body[data-surface='tv'] .transcript-tv {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--tv-inset) + 2vmin);
+  transform: translateX(-50%);
+  width: min(84vw, 1500px);
+  display: flex;
+  flex-direction: column;
+  gap: 1.4vmin;
+  max-height: 46vh;
+  overflow: hidden;
+}
+
+body[data-surface='tv'] .transcript-tv .turn {
+  font-size: clamp(1.5rem, 2.5vw, 2.6rem);
+  line-height: 1.35;
+  padding: 2.2vmin 3vmin;
+}
+
+body[data-surface='tv'] .transcript-tv .who {
+  font-size: clamp(0.75rem, 1vw, 1rem);
+  letter-spacing: 0.3em;
+}
+
+body[data-surface='tv'] .status-tv {
+  font-size: clamp(1rem, 1.4vw, 1.5rem);
+  letter-spacing: 0.3em;
+}
+
+body[data-surface='tv'] .brand-tv {
+  font-size: clamp(2rem, 3.4vw, 3.6rem);
+  letter-spacing: 0.3em;
+}
+
+/* Hide anything that needs touch or fine pointing. */
+body[data-surface='tv'] .hide-on-tv {
+  display: none !important;
+}
+
+/* Thin cyan scrollbars so transcript panels stay in-world. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(0 217 255 / 0.35) transparent;
+}
+*::-webkit-scrollbar { width: 6px; height: 6px; }
+*::-webkit-scrollbar-thumb {
+  background: rgb(0 217 255 / 0.35);
+  border-radius: 999px;
+}
+*::-webkit-scrollbar-track { background: transparent; }
+
+@media (prefers-reduced-motion: reduce) {
+  .crt-overlay,
+  .animate-pulse-ring,
+  .animate-flicker,
+  .animate-sweep {
+    animation: none;
+  }
+}

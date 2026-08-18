@@ -1,0 +1,65 @@
+"""Registry of running MCP clients + tool discovery."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from jarvis_shared import ToolSpec
+
+from ..settings import MCPConfig, MCPServerConfig
+from .client import MCPClient, MCPToolRef
+
+
+# Metadata overlay: tool-by-name → risk + confirmation policy.
+# Kept in-code (not YAML) so it lives next to the code that dispatches.
+_TOOL_META: dict[str, dict[str, object]] = {
+    "run_shell": {"risk": "high", "requires_confirmation": True},
+    "open_path": {"risk": "low", "requires_confirmation": False},
+    "screenshot": {"risk": "low", "requires_confirmation": False},
+    "write_file": {"risk": "medium", "requires_confirmation": False},
+    "delete_file": {"risk": "high", "requires_confirmation": True},
+    "move_file": {"risk": "medium", "requires_confirmation": True},
+}
+
+
+@dataclass
+class MCPRegistry:
+    config: MCPConfig
+    clients: dict[str, MCPClient] = field(default_factory=dict)
+
+    async def start_all(self) -> None:
+        for server_cfg in self.config.servers:
+            if not server_cfg.autostart:
+                continue
+            client = MCPClient(server_cfg)
+            await client.start()
+            self.clients[server_cfg.name] = client
+
+    async def stop_all(self) -> None:
+        for c in self.clients.values():
+            await c.stop()
+        self.clients.clear()
+
+    def all_tools(self) -> list[ToolSpec]:
+        specs: list[ToolSpec] = []
+        for client in self.clients.values():
+            for ref in client.tools:
+                meta = _TOOL_META.get(ref.name, {})
+                specs.append(
+                    ToolSpec(
+                        name=ref.name,
+                        description=ref.description,
+                        input_schema=ref.input_schema,
+                        risk=meta.get("risk", "low"),  # type: ignore[arg-type]
+                        requires_confirmation=bool(meta.get("requires_confirmation", False)),
+                        server=ref.server,
+                    )
+                )
+        return specs
+
+    def find(self, tool_name: str) -> tuple[MCPClient, MCPToolRef] | None:
+        for client in self.clients.values():
+            for ref in client.tools:
+                if ref.name == tool_name:
+                    return client, ref
+        return None

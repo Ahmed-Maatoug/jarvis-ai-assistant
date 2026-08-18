@@ -1,0 +1,52 @@
+shell:
+  deny:
+    - "format "
+    - "rm -rf /"
+    - "rm -rf ~"
+    - "diskpart"
+    - "reg delete"
+    - "wmic"
+    - "shutdown"
+    - "cipher /w"
+    - "sfc "
+    - "bcdedit"
+  deny_path_prefixes:
+    - "C:\\Windows\\System32"
+    - "C:\\Windows\\SysWOW64"
+    - "C:\\Program Files\\Windows Defender"
+  confirm:
+    - "pip install"
+    - "npm install -g"
+    - "winget install"
+    - "choco install"
+    - "docker "
+    - "git push --force"
+  confirm_path_prefixes:
+    - "C:\\Program Files"
+    - "C:\\Program Files (x86)"
+    - "C:\\ProgramData"
+
+filesystem:
+  read_roots:
+    - "C:\\Users\\thund\\Documents"
+    - "C:\\Users\\thund\\Downloads"
+    - "C:\\Users\\thund\\Desktop"
+    - "C:\\Users\\thund\\jarvis"
+  write_roots:
+    - "C:\\Users\\thund\\Documents"
+    - "C:\\Users\\thund\\Downloads"
+    - "C:\\Users\\thund\\Desktop"
+    - "C:\\Users\\thund\\jarvis"
+
+budget:
+  daily_usd: 10.00
+  per_task_usd: 2.00
+  confirm_over_usd: 0.50
+
+loops:
+  max_iterations_per_task: 30
+  max_same_tool_calls: 8
+  cooldown_after_failures: 3
+
+confirmations:
+  default_session_scope_seconds: 600  # "approve for 10 minutes"

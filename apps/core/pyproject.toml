@@ -1,0 +1,49 @@
+[project]
+name = "jarvis-core"
+version = "0.1.0"
+description = "Jarvis orchestrator, LLM router, FastAPI + WebSocket"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "jarvis-shared",
+    "anthropic>=0.40",
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "websockets>=13",
+    "httpx>=0.27",
+    "pyyaml>=6.0",
+    "structlog>=24.4",
+    "python-multipart>=0.0.12",
+    "mcp>=1.0,<2.0",
+    "anyio>=4.6",
+    "apscheduler>=3.10",
+    "rich>=13.9",
+    "prompt-toolkit>=3.0",
+    "mcp-memory",
+    "mcp-tasks",
+    "mcp-materials",
+    "mcp-reminders",
+    "mcp-cad",
+    "mcp-workshop",
+    "mcp-browser",
+    "mcp-homeassistant",
+    "edge-tts>=6.1",
+    "faster-whisper>=1.0",
+    "numpy>=2.0,<3",
+    # Picks the speaking voice from the language of the reply, not the question.
+    "lingua-language-detector>=2.0",
+    # CUDA runtime for Whisper. Declared rather than installed ad-hoc: as loose
+    # packages `uv sync` prunes them, which silently drops transcription from
+    # ~0.7s on the GPU to ~7s on the CPU with nothing but a log line to say so.
+    "nvidia-cublas-cu12 ; sys_platform == 'win32' or sys_platform == 'linux'",
+    "nvidia-cudnn-cu12 ; sys_platform == 'win32' or sys_platform == 'linux'",
+]
+
+[project.scripts]
+jarvis-cli = "jarvis_core.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/jarvis_core"]

@@ -1,0 +1,4 @@
+packages:
+  - "apps/pwa"
+  - "packages/shared-ts"
+  - "bridges/whatsapp-web-js"
