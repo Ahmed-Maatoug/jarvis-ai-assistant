@@ -18,6 +18,7 @@ members = [
     "services/mcp-workshop",
     "services/mcp-browser",
     "services/mcp-homeassistant",
+    "services/mcp-selfdev",
     "packages/shared-py",
 ]
 # Additional MCP servers added in later phases:
@@ -42,6 +43,7 @@ mcp-cad = { workspace = true }
 mcp-workshop = { workspace = true }
 mcp-browser = { workspace = true }
 mcp-homeassistant = { workspace = true }
+mcp-selfdev = { workspace = true }
 
 [dependency-groups]
 dev = [

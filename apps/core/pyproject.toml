@@ -26,6 +26,7 @@ dependencies = [
     "mcp-workshop",
     "mcp-browser",
     "mcp-homeassistant",
+    "mcp-selfdev",
     "edge-tts>=6.1",
     "faster-whisper>=1.0",
     "numpy>=2.0,<3",

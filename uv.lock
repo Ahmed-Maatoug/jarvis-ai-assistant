@@ -22,6 +22,7 @@ members = [
     "mcp-memory",
     "mcp-pc-control",
     "mcp-reminders",
+    "mcp-selfdev",
     "mcp-tasks",
     "mcp-workshop",
 ]
@@ -583,6 +584,7 @@ dependencies = [
     { name = "mcp-materials" },
     { name = "mcp-memory" },
     { name = "mcp-reminders" },
+    { name = "mcp-selfdev" },
     { name = "mcp-tasks" },
     { name = "mcp-workshop" },
     { name = "numpy" },
@@ -615,6 +617,7 @@ requires-dist = [
     { name = "mcp-materials", editable = "services/mcp-materials" },
     { name = "mcp-memory", editable = "services/mcp-memory" },
     { name = "mcp-reminders", editable = "services/mcp-reminders" },
+    { name = "mcp-selfdev", editable = "services/mcp-selfdev" },
     { name = "mcp-tasks", editable = "services/mcp-tasks" },
     { name = "mcp-workshop", editable = "services/mcp-workshop" },
     { name = "numpy", specifier = ">=2.0,<3" },
@@ -914,6 +917,17 @@ requires-dist = [
 name = "mcp-reminders"
 version = "0.1.0"
 source = { editable = "services/mcp-reminders" }
+dependencies = [
+    { name = "mcp" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "mcp", specifier = ">=1.0,<2.0" }]
+
+[[package]]
+name = "mcp-selfdev"
+version = "0.1.0"
+source = { editable = "services/mcp-selfdev" }
 dependencies = [
     { name = "mcp" },
 ]

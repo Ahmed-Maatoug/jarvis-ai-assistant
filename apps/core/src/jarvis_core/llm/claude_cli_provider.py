@@ -669,8 +669,9 @@ def write_mcp_config(servers: list[Any], out_path: str | Path, *, root: str | Pa
         if candidate.exists():
             command = str(candidate)
         entry: dict[str, Any] = {"command": command, "args": list(s.args)}
+        # Only the credentials need naming here — the CLI passes its own
+        # environment through to the servers it spawns.
         env = dict(s.env or {})
-        # Credentials live in .env, which the spawned server does not inherit.
         for key in ("HA_URL", "HA_TOKEN", "GOOGLE_CREDENTIALS", "GOOGLE_TOKEN"):
             if value := os.environ.get(key):
                 env[key] = value

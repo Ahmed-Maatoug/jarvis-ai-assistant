@@ -56,6 +56,13 @@
         "mcp_homeassistant.server"
       ]
     },
+    "selfdev": {
+      "command": "C:\\Users\\thund\\jarvis\\.venv\\Scripts\\python.exe",
+      "args": [
+        "-m",
+        "mcp_selfdev.server"
+      ]
+    },
     "tasks": {
       "command": "C:\\Users\\thund\\jarvis\\.venv\\Scripts\\python.exe",
       "args": [

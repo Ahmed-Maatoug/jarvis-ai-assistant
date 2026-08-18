@@ -34,12 +34,11 @@ class MCPClient:
     _tools: list[MCPToolRef] = field(default_factory=list)
 
     async def start(self) -> None:
-        # A clean env is safer, but credentials configured in .env have to
-        # reach the servers that need them.
-        env = dict(self.config.env or {})
-        for key in ("HA_URL", "HA_TOKEN", "GOOGLE_CREDENTIALS", "GOOGLE_TOKEN", "PATH", "SYSTEMROOT"):
-            if value := os.environ.get(key):
-                env.setdefault(key, value)
+        # Inherit the full environment. A hand-picked subset looks safer but
+        # these servers are our own code, and starving them breaks tools in
+        # ways that are hard to attribute: git hung for two minutes inside a
+        # server missing HOME and the rest of its usual environment.
+        env = {**os.environ, **(self.config.env or {})}
         params = StdioServerParameters(
             command=self.config.command, args=self.config.args, env=env or None
         )
