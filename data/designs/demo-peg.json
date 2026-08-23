@@ -1,0 +1,25 @@
+{
+  "name": "demo-peg",
+  "notes": "assembly demo",
+  "volume_cm3": 0.69,
+  "grams": 0.4,
+  "stl": "data\\designs\\demo-peg.stl",
+  "built_at": "2026-08-23T21:47:24.984144+00:00",
+  "anchors": [
+    {
+      "name": "pin",
+      "kind": "pin",
+      "pos": [
+        0.0,
+        0.0,
+        4.0
+      ],
+      "normal": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "size": 5.0
+    }
+  ]
+}

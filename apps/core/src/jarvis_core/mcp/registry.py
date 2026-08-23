@@ -19,6 +19,12 @@ _TOOL_META: dict[str, dict[str, object]] = {
     "write_file": {"risk": "medium", "requires_confirmation": False},
     "delete_file": {"risk": "high", "requires_confirmation": True},
     "move_file": {"risk": "medium", "requires_confirmation": True},
+    # Assembly writes only into the designs/assemblies data dirs and shells
+    # out to OpenSCAD, so it carries no more risk than building a part.
+    "set_anchors": {"risk": "low", "requires_confirmation": False},
+    "auto_assemble": {"risk": "low", "requires_confirmation": False},
+    "exploded_view": {"risk": "low", "requires_confirmation": False},
+    "assembly_status": {"risk": "low", "requires_confirmation": False},
 }
 
 

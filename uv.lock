@@ -15,6 +15,7 @@ members = [
     "jarvis-hotkey",
     "jarvis-shared",
     "jarvis-voice",
+    "mcp-assembly",
     "mcp-browser",
     "mcp-cad",
     "mcp-homeassistant",
@@ -825,6 +826,21 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/30/d3/f9acc21dfc886e4f78e2add1a47db46ce16884346afde53f8a064c02c891/mcp-1.29.0.tar.gz", hash = "sha256:52d01f334de1868cc3bb2d6604931126a67631f99a6c5d3b82ba47290315ec36", size = 643148, upload-time = "2026-07-28T13:41:41.939Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/01/c8/248b201f6d753d69fd5d6506011abbb35a946d9142b2ae311a948fd0be3d/mcp-1.29.0-py3-none-any.whl", hash = "sha256:f5a075bb611f23d6f4d080c6a1699fa62772eebc562ba9e66b306ddde1c755f7", size = 223436, upload-time = "2026-07-28T13:41:40.337Z" },
+]
+
+[[package]]
+name = "mcp-assembly"
+version = "0.1.0"
+source = { editable = "services/mcp-assembly" }
+dependencies = [
+    { name = "mcp" },
+    { name = "mcp-cad" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "mcp", specifier = ">=1.2.0" },
+    { name = "mcp-cad", editable = "services/mcp-cad" },
 ]
 
 [[package]]

@@ -1,0 +1,29 @@
+{
+  "name": "demo-rig",
+  "parts": [
+    "demo-plate",
+    "demo-peg"
+  ],
+  "base": "demo-plate",
+  "placements": [
+    {
+      "part": "demo-plate",
+      "mated_to": null,
+      "via": null
+    },
+    {
+      "part": "demo-peg",
+      "mated_to": "demo-plate",
+      "via": "pin -> hole_left"
+    }
+  ],
+  "unplaced": [],
+  "steps": [
+    "1. Start with demo-plate \u2014 this is the base.",
+    "2. Attach demo-peg to demo-plate: align pin with hole_left."
+  ],
+  "volume_cm3": 14.85,
+  "grams": 8.8,
+  "stl": "data\\assemblies\\demo-rig.stl",
+  "built_at": "2026-08-23T21:47:30.507132+00:00"
+}

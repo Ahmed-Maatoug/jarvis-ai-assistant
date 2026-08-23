@@ -1,0 +1,40 @@
+{
+  "name": "demo-plate",
+  "notes": "assembly demo",
+  "volume_cm3": 14.16,
+  "grams": 8.4,
+  "stl": "data\\designs\\demo-plate.stl",
+  "built_at": "2026-08-23T21:47:22.714966+00:00",
+  "anchors": [
+    {
+      "name": "hole_left",
+      "kind": "hole",
+      "pos": [
+        15.0,
+        20.0,
+        6.0
+      ],
+      "normal": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "size": 5.0
+    },
+    {
+      "name": "hole_right",
+      "kind": "hole",
+      "pos": [
+        45.0,
+        20.0,
+        6.0
+      ],
+      "normal": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "size": 5.0
+    }
+  ]
+}

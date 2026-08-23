@@ -19,6 +19,7 @@ members = [
     "services/mcp-browser",
     "services/mcp-homeassistant",
     "services/mcp-selfdev",
+    "services/mcp-assembly",
     "packages/shared-py",
 ]
 # Additional MCP servers added in later phases:

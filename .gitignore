@@ -37,3 +37,10 @@ apps/pwa/dist/
 *.mjs.local
 apps/pwa/check.mjs
 .claude/
+
+# Backups of .env still contain every secret .env does.
+.env.bak*
+.env.*.bak
+
+# Home Assistant runtime config: .storage holds auth tokens and user records.
+data/homeassistant/
