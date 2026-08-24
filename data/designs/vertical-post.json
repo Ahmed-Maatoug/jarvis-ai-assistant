@@ -1,0 +1,25 @@
+{
+  "name": "vertical-post",
+  "notes": "Vertical post 20x20mm, 80mm tall, with a 4mm foot flange that sits on the base plate.",
+  "volume_cm3": 38.27,
+  "grams": 22.8,
+  "stl": "data\\designs\\vertical-post.stl",
+  "built_at": "2026-08-24T19:03:50.264871+00:00",
+  "anchors": [
+    {
+      "name": "flange_bottom",
+      "kind": "face",
+      "pos": [
+        20.0,
+        20.0,
+        0.0
+      ],
+      "normal": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "size": 0.0
+    }
+  ]
+}

@@ -93,19 +93,68 @@ def test_empty_page_says_so_rather_than_returning_nothing():
     assert "no readable text" in readable_text("<html><body></body></html>")
 
 
-# ---------------------------------------------------------------- provider choice
+# ---------------------------------------------------------------- engine chain
 
 
-def test_provider_follows_whichever_key_is_set(monkeypatch):
+def test_the_chain_is_key_free_and_ordered():
     from mcp_search import providers
 
-    monkeypatch.delenv("BRAVE_API_KEY", raising=False)
-    monkeypatch.delenv("TAVILY_API_KEY", raising=False)
-    assert providers.active_provider() == "duckduckgo"
+    # Broad web coverage first, encyclopedia last as a backstop.
+    assert providers.engine_names() == ["duckduckgo", "duckduckgo-lite", "wikipedia"]
 
-    monkeypatch.setenv("BRAVE_API_KEY", "x")
-    assert providers.active_provider() == "brave"
 
-    # Tavily wins when both are present.
-    monkeypatch.setenv("TAVILY_API_KEY", "y")
-    assert providers.active_provider() == "tavily"
+def test_no_api_keys_are_read_anywhere():
+    # The point of the chain is that there is no quota to run out of.
+    import inspect
+
+    from mcp_search import providers
+
+    source = inspect.getsource(providers)
+    for forbidden in ("BRAVE_API_KEY", "TAVILY_API_KEY", "api_key", "SERP"):
+        assert forbidden not in source
+
+
+@pytest.mark.asyncio
+async def test_search_falls_through_to_the_next_engine(monkeypatch):
+    import httpx
+
+    from mcp_search import providers
+
+    async def broken(query, count):
+        raise httpx.ConnectError("down")
+
+    async def empty(query, count):
+        return []
+
+    async def works(query, count):
+        return [providers.Result(title="t", url="https://e.com", snippet="s", source="wikipedia")]
+
+    monkeypatch.setattr(providers, "_CHAIN", (("a", broken), ("b", empty), ("c", works)))
+    results, problems = await providers.search("x")
+
+    assert len(results) == 1
+    assert "a: ConnectError" in problems
+    assert "b: no results" in problems
+
+
+@pytest.mark.asyncio
+async def test_total_failure_reports_every_engine(monkeypatch):
+    from mcp_search import providers
+
+    async def empty(query, count):
+        return []
+
+    monkeypatch.setattr(providers, "_CHAIN", (("a", empty), ("b", empty)))
+    results, problems = await providers.search("x")
+
+    assert results == []
+    assert len(problems) == 2
+
+
+def test_duckduckgo_redirector_is_unwrapped():
+    from mcp_search.providers import _unwrap
+
+    wrapped = "//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.com%2Fpage&rut=abc"
+    assert _unwrap(wrapped) == "https://example.com/page"
+    # A plain link passes through untouched.
+    assert _unwrap("https://example.com/x") == "https://example.com/x"

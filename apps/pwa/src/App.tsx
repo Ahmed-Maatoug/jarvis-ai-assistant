@@ -12,7 +12,7 @@ import {
 } from './components/HUD'
 import Skills from './components/Skills'
 import TvView from './components/TvView'
-import AssemblyViewer from './components/AssemblyViewer'
+import AssemblyViewer, { isAssemblyTool } from './components/AssemblyViewer'
 import Workshop from './components/Workshop'
 import { useBuildWatch } from './hooks/useBuildWatch'
 import { useJarvis } from './hooks/useJarvis'
@@ -28,6 +28,17 @@ export default function App() {
   const [booted, setBooted] = useState(false)
   const [busy, setBusy] = useState(false)
   const [view, setView] = useState<'console' | 'workshop' | 'assembly' | 'skills'>('console')
+
+  /* When Jarvis assembles something, bring the workshop to the front. You are
+     looking at the console while you talk to him, so a build that only shows
+     up on a tab you are not on may as well not have happened. */
+  const activity = useStore((s) => s.activity)
+  useEffect(() => {
+    const last = activity[activity.length - 1]
+    if (last && last.kind === 'tool_result' && isAssemblyTool(last.tool)) {
+      setView('assembly')
+    }
+  }, [activity])
   const isTv = SURFACE === 'tv'
 
   useBuildWatch()

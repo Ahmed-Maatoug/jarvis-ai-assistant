@@ -69,6 +69,34 @@
         "-m",
         "mcp_tasks.server"
       ]
+    },
+    "assembly": {
+      "command": "C:\\Users\\thund\\jarvis\\.venv\\Scripts\\python.exe",
+      "args": [
+        "-m",
+        "mcp_assembly.server"
+      ]
+    },
+    "coder": {
+      "command": "C:\\Users\\thund\\jarvis\\.venv\\Scripts\\python.exe",
+      "args": [
+        "-m",
+        "mcp_coder.server"
+      ]
+    },
+    "search": {
+      "command": "C:\\Users\\thund\\jarvis\\.venv\\Scripts\\python.exe",
+      "args": [
+        "-m",
+        "mcp_search.server"
+      ]
+    },
+    "vision": {
+      "command": "C:\\Users\\thund\\jarvis\\.venv\\Scripts\\python.exe",
+      "args": [
+        "-m",
+        "mcp_vision.server"
+      ]
     }
   }
 }

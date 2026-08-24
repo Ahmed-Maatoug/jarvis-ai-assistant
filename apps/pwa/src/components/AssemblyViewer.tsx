@@ -1,8 +1,15 @@
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useLoader } from '@react-three/fiber'
 import { Bounds, Grid, OrbitControls } from '@react-three/drei'
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js'
 import * as THREE from 'three'
+import { useStore } from '../store'
+
+/* Tool names arrive over the socket fully qualified, as
+   mcp__assembly__auto_assemble, so match on the suffix rather than equality. */
+export function isAssemblyTool(tool?: string): boolean {
+  return !!tool && (tool.includes('auto_assemble') || tool.includes('exploded_view'))
+}
 
 /* The assembly viewer.
 
@@ -173,6 +180,12 @@ export default function AssemblyViewer() {
   const [explode, setExplode] = useState(0)
   const [step, setStep] = useState(-1)      // -1 = show everything, seated
   const [playing, setPlaying] = useState(false)
+  const [building, setBuilding] = useState(false)
+  // Set when a live build lands, so playback starts once its data has loaded
+  // rather than against whatever was on screen before.
+  const autoplay = useRef(false)
+
+  const activity = useStore((s) => s.activity)
 
   useEffect(() => {
     fetch('/api/assembly')
@@ -184,20 +197,63 @@ export default function AssemblyViewer() {
       .catch(() => setError('Could not reach the assembly API.'))
   }, [])
 
+  /* Watch Jarvis work. Tool activity is already streamed for the console, so
+     this listens to the same feed rather than adding a second channel: when an
+     assembly finishes, reload and play it back without anyone clicking. */
+  const lastSeen = useRef<string | null>(null)
   useEffect(() => {
-    if (!name) return
-    setError(null)
-    fetch(`/api/assembly/${name}`)
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error('not found'))))
-      .then((d: AssemblyData) => {
-        setData(d)
-        setStep(-1)
-        if (d.has_transforms === false) {
-          setError('This assembly predates transform storage — re-run auto_assemble to view it in 3D.')
-        }
+    const event = [...activity].reverse().find((a) => isAssemblyTool(a.tool))
+    if (!event || event.id === lastSeen.current) return
+    lastSeen.current = event.id
+
+    if (event.kind !== 'tool_result') {
+      setBuilding(true)
+      return
+    }
+
+    setBuilding(false)
+    fetch('/api/assembly')
+      .then((r) => r.json())
+      .then((rows: { name: string }[]) => {
+        setList(rows)
+        if (!rows.length) return
+        autoplay.current = true
+        // Newest first from the API. Re-selecting the same name still needs a
+        // reload, since its geometry has just changed underneath us.
+        if (rows[0].name === name) void loadAssembly(rows[0].name)
+        else setName(rows[0].name)
       })
-      .catch(() => setError(`Could not load ${name}.`))
-  }, [name])
+      .catch(() => setError('Could not reload after the build.'))
+  }, [activity, name])
+
+  const loadAssembly = useCallback(async (which: string) => {
+    setError(null)
+    try {
+      const response = await fetch(`/api/assembly/${which}`)
+      if (!response.ok) throw new Error('not found')
+      const d: AssemblyData = await response.json()
+      setData(d)
+
+      if (autoplay.current) {
+        // Start from nothing and build up, which is the point of watching.
+        autoplay.current = false
+        setStep(0)
+        setPlaying(true)
+      } else {
+        setStep(-1)
+      }
+
+      if (d.has_transforms === false) {
+        setError('This assembly predates transform storage — re-run auto_assemble to view it in 3D.')
+      }
+    } catch {
+      setError(`Could not load ${which}.`)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (name) void loadAssembly(name)
+  }, [name, loadAssembly])
 
   // Playback: reveal one more part at a time, then stop at the end.
   useEffect(() => {
@@ -255,6 +311,12 @@ export default function AssemblyViewer() {
           />
           <span className="w-10 font-mono tabular-nums">{explode}mm</span>
         </label>
+
+        {building && (
+          <span className="animate-pulse font-mono text-xs text-[#00d9ff]">
+            building…
+          </span>
+        )}
 
         {data?.grams != null && (
           <span className="ml-auto font-mono text-xs text-[#5b7a86]">

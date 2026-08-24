@@ -1,10 +1,10 @@
 from .fetch import UnsafeURL, assert_public_url, readable_text
-from .providers import Result, active_provider, search
+from .providers import Result, engine_names, search
 
 __all__ = [
     "Result",
     "UnsafeURL",
-    "active_provider",
+    "engine_names",
     "assert_public_url",
     "readable_text",
     "search",

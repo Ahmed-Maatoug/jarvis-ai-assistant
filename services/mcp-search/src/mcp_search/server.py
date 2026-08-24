@@ -4,9 +4,9 @@ Search finds pages; read_page reads one. Both are needed: a snippet tells you
 a page exists, the page tells you the answer. Answering from snippets alone is
 how you get confidently wrong.
 
-Works with no configuration at all via DuckDuckGo. Setting BRAVE_API_KEY or
-TAVILY_API_KEY in .env silently upgrades the backend - no code change, no
-config edit.
+Entirely key-free. No accounts, no quotas, no monthly ceiling on how much
+Jarvis is allowed to look up - see providers.py for why that trade is made
+and what it costs.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from mcp.server.stdio import stdio_server
 from mcp.types import TextContent, Tool
 
 from .fetch import UnsafeURL, get, readable_text
-from .providers import active_provider, search
+from .providers import engine_names, search
 
 app = Server("mcp-search")
 
@@ -77,16 +77,20 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
         query = arguments["query"]
         count = int(arguments.get("count", 6))
         try:
-            results = await search(query, count)
+            results, problems = await search(query, count)
         except httpx.HTTPError as exc:
             return [TextContent(type="text", text=f"Search failed: {exc}")]
 
         if not results:
-            return [TextContent(type="text", text=f"No results for {query!r}.")]
+            detail = "; ".join(problems) or "no engine returned anything"
+            return [TextContent(type="text", text=f"No results for {query!r} ({detail}).")]
 
-        lines = [f"{len(results)} results for {query!r} (via {active_provider()}):\n"]
+        lines = [f"{len(results)} results for {query!r} (via {results[0].source}):\n"]
         for i, r in enumerate(results, 1):
             lines.append(f"{i}. {r.title}\n   {r.url}\n   {r.snippet}\n")
+        if problems:
+            # A degraded search should look degraded, not merely thin.
+            lines.append(f"(fell back after: {'; '.join(problems)})")
         return [TextContent(type="text", text="\n".join(lines))]
 
     if name == "read_page":
@@ -104,15 +108,18 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
         return [TextContent(type="text", text=f"{header}\n\n{text}")]
 
     if name == "search_status":
-        provider = active_provider()
-        extra = (
-            "No key set, so DuckDuckGo is being scraped. It works without setup but can "
-            "break without warning. Set BRAVE_API_KEY (2k free queries/month) or "
-            "TAVILY_API_KEY in .env to upgrade - no other change needed."
-            if provider == "duckduckgo"
-            else "Using a proper search API."
-        )
-        return [TextContent(type="text", text=f"Search backend: {provider}.\n{extra}")]
+        return [
+            TextContent(
+                type="text",
+                text=(
+                    "Search engines, tried in order: "
+                    + ", ".join(engine_names())
+                    + ".\n\nNo API keys and no accounts, so there is no quota and no "
+                    "monthly ceiling. The cost is that these are scraped endpoints: if "
+                    "one starts refusing, the next in the chain takes over."
+                ),
+            )
+        ]
 
     return [TextContent(type="text", text=f"[unknown tool: {name}]")]
 

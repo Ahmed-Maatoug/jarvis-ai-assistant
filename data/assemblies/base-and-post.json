@@ -1,0 +1,83 @@
+{
+  "name": "base-and-post",
+  "parts": [
+    "base-plate",
+    "vertical-post"
+  ],
+  "base": "base-plate",
+  "placements": [
+    {
+      "part": "base-plate",
+      "mated_to": null,
+      "via": null,
+      "rot": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "pos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mate_axis": [
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    {
+      "part": "vertical-post",
+      "mated_to": "base-plate",
+      "via": "flange_bottom -> top_face_centre",
+      "rot": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "pos": [
+        30.0,
+        20.0,
+        4.0
+      ],
+      "mate_axis": [
+        0.0,
+        0.0,
+        1.0
+      ]
+    }
+  ],
+  "unplaced": [],
+  "steps": [
+    "1. Start with base-plate \u2014 this is the base.",
+    "2. Attach vertical-post to base-plate: align flange_bottom with top_face_centre."
+  ],
+  "volume_cm3": 70.14,
+  "grams": 41.7,
+  "stl": "data\\assemblies\\base-and-post.stl",
+  "built_at": "2026-08-24T19:04:23.484966+00:00"
+}

@@ -1,0 +1,25 @@
+{
+  "name": "base-plate",
+  "notes": "Flat base plate 100x80mm with four M3 corner mounting holes.",
+  "volume_cm3": 31.87,
+  "grams": 19.0,
+  "stl": "data\\designs\\base-plate.stl",
+  "built_at": "2026-08-24T19:03:46.135009+00:00",
+  "anchors": [
+    {
+      "name": "top_face_centre",
+      "kind": "face",
+      "pos": [
+        50.0,
+        40.0,
+        4.0
+      ],
+      "normal": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "size": 0.0
+    }
+  ]
+}
