@@ -224,8 +224,17 @@ async def _auto_assemble(name: str, parts: list[str], base: str | None) -> list:
                 "name": name,
                 "parts": parts,
                 "base": assembly.placements[0].part if assembly.placements else None,
+                # The full transform is persisted, not just the relationship,
+                # so the 3D viewer can place parts without re-running the solve.
                 "placements": [
-                    {"part": p.part, "mated_to": p.mated_to, "via": p.via}
+                    {
+                        "part": p.part,
+                        "mated_to": p.mated_to,
+                        "via": p.via,
+                        "rot": [list(row) for row in p.rot],
+                        "pos": list(p.pos),
+                        "mate_axis": list(p.mate_axis),
+                    }
                     for p in assembly.placements
                 ],
                 "unplaced": assembly.unplaced,

@@ -12,6 +12,7 @@ import {
 } from './components/HUD'
 import Skills from './components/Skills'
 import TvView from './components/TvView'
+import AssemblyViewer from './components/AssemblyViewer'
 import Workshop from './components/Workshop'
 import { useBuildWatch } from './hooks/useBuildWatch'
 import { useJarvis } from './hooks/useJarvis'
@@ -26,7 +27,7 @@ export default function App() {
   const { i18n } = useTranslation()
   const [booted, setBooted] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [view, setView] = useState<'console' | 'workshop' | 'skills'>('console')
+  const [view, setView] = useState<'console' | 'workshop' | 'assembly' | 'skills'>('console')
   const isTv = SURFACE === 'tv'
 
   useBuildWatch()
@@ -110,6 +111,8 @@ export default function App() {
                 send(q, i18n.language)
               }}
             />
+          ) : view === 'assembly' ? (
+            <AssemblyViewer />
           ) : view === 'skills' ? (
             <Skills />
           ) : (

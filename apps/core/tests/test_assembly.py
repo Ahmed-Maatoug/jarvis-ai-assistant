@@ -308,3 +308,80 @@ def test_placement_defaults_are_an_identity_at_the_origin():
     p = Placement(part="x")
     assert _close(p.pos, (0, 0, 0))
     assert _close(p.rot[0], (1, 0, 0))
+
+
+# ---------------------------------------------------------------- rest api
+
+
+@pytest.mark.asyncio
+async def test_api_lists_and_loads_an_assembly(tmp_path, monkeypatch):
+    from jarvis_core.api import assembly as api
+
+    designs = tmp_path / "designs"
+    assemblies = tmp_path / "assemblies"
+    designs.mkdir()
+    assemblies.mkdir()
+    (designs / "plate.stl").write_bytes(b"solid x\nendsolid x\n")
+    (assemblies / "rig.json").write_text(
+        json.dumps(
+            {
+                "name": "rig",
+                "parts": ["plate"],
+                "steps": ["1. Start with plate."],
+                "unplaced": [],
+                "grams": 4.2,
+                "built_at": "2026-08-24T00:00:00Z",
+                "placements": [
+                    {"part": "plate", "mated_to": None, "via": None,
+                     "rot": [[1, 0, 0], [0, 1, 0], [0, 0, 1]], "pos": [0, 0, 0]}
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(api, "DESIGNS", designs)
+    monkeypatch.setattr(api, "ASSEMBLIES", assemblies)
+
+    rows = await api.list_assemblies()
+    assert [r["name"] for r in rows] == ["rig"]
+
+    data = await api.get_assembly("rig")
+    assert data["has_transforms"] is True
+    assert data["placements"][0]["mesh"] == "/api/assembly/part/plate"
+
+
+@pytest.mark.asyncio
+async def test_api_flags_assemblies_saved_before_transforms(tmp_path, monkeypatch):
+    from jarvis_core.api import assembly as api
+
+    assemblies = tmp_path / "assemblies"
+    assemblies.mkdir()
+    (assemblies / "old.json").write_text(
+        json.dumps({"name": "old", "placements": [{"part": "a", "mated_to": None, "via": None}]}),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(api, "ASSEMBLIES", assemblies)
+
+    # Drawing these at the origin would silently show a wrong model.
+    assert (await api.get_assembly("old"))["has_transforms"] is False
+
+
+@pytest.mark.asyncio
+async def test_api_refuses_to_serve_outside_the_data_dir(tmp_path, monkeypatch):
+    from fastapi import HTTPException
+    from jarvis_core.api import assembly as api
+
+    monkeypatch.setattr(api, "DESIGNS", tmp_path)
+    for attempt in ("../../.env", r"..\..\.env", "../secrets"):
+        with pytest.raises(HTTPException):
+            await api.part_mesh(attempt)
+
+
+@pytest.mark.asyncio
+async def test_api_404s_on_unknown_assembly(tmp_path, monkeypatch):
+    from fastapi import HTTPException
+    from jarvis_core.api import assembly as api
+
+    monkeypatch.setattr(api, "ASSEMBLIES", tmp_path)
+    with pytest.raises(HTTPException):
+        await api.get_assembly("nope")
