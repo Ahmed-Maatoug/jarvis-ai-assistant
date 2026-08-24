@@ -55,3 +55,7 @@ data/faces/
 
 # Downloaded ONNX weights: large, and reproducible from the OpenCV Zoo.
 data/models/
+
+# Chrome profile for mcp-browser. Contains Login Data, cookies and session
+# tokens for every site Jarvis signs into. Never version this.
+data/browser-profile/
