@@ -1,3 +1,4 @@
+from .claude_cli import ClaudeCLINotFound, resolve_cli
 from .speech_text import (
     SentenceBuffer,
     clean_for_speech,
@@ -25,6 +26,8 @@ from .models import (
 )
 
 __all__ = [
+    "ClaudeCLINotFound",
+    "resolve_cli",
     "SentenceBuffer",
     "clean_for_speech",
     "split_sentences",

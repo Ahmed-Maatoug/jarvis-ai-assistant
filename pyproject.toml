@@ -20,6 +20,7 @@ members = [
     "services/mcp-homeassistant",
     "services/mcp-selfdev",
     "services/mcp-assembly",
+    "services/mcp-coder",
     "packages/shared-py",
 ]
 # Additional MCP servers added in later phases:

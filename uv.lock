@@ -18,6 +18,7 @@ members = [
     "mcp-assembly",
     "mcp-browser",
     "mcp-cad",
+    "mcp-coder",
     "mcp-homeassistant",
     "mcp-materials",
     "mcp-memory",
@@ -868,6 +869,21 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [{ name = "mcp", specifier = ">=1.0,<2.0" }]
+
+[[package]]
+name = "mcp-coder"
+version = "0.1.0"
+source = { editable = "services/mcp-coder" }
+dependencies = [
+    { name = "jarvis-shared" },
+    { name = "mcp" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "jarvis-shared", editable = "packages/shared-py" },
+    { name = "mcp", specifier = ">=1.2.0" },
+]
 
 [[package]]
 name = "mcp-homeassistant"

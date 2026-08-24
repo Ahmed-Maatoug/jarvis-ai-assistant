@@ -39,6 +39,7 @@ import uuid
 from pathlib import Path
 from typing import Any, AsyncIterator
 
+from jarvis_shared.claude_cli import ClaudeCLINotFound, resolve_cli
 from jarvis_shared import (
     ProviderCaps,
     Role,
@@ -108,40 +109,10 @@ def _build_hook_settings() -> str:
     )
 
 
-class ClaudeCLINotFound(RuntimeError):
-    pass
-
-
-def resolve_cli(explicit: str | None = None) -> str:
-    """Find the real Claude binary, preferring it over any shell shim.
-
-    On Windows `claude` on PATH is `claude.CMD`, a batch wrapper. Batch files
-    are parsed by cmd.exe, which mangles arguments containing newlines — our
-    system prompt is a multi-line YAML block, so every flag after it was being
-    silently dropped and the CLI fell back to plain-text output. Invoking the
-    native executable goes straight through CreateProcess and passes arguments
-    through verbatim.
-    """
-    if explicit:
-        return explicit
-
-    found = shutil.which("claude")
-    if found:
-        shim = Path(found)
-        # npm layout: <prefix>/claude.CMD -> <prefix>/node_modules/.../bin/claude.exe
-        native = (
-            shim.parent / "node_modules" / "@anthropic-ai" / "claude-code" / "bin" / "claude.exe"
-        )
-        if native.exists():
-            return str(native)
-        if shim.suffix.lower() not in {".cmd", ".bat", ".ps1"}:
-            return str(shim)
-        log.warning("claude_cli.shim_only", shim=str(shim))
-        return str(shim)
-
-    raise ClaudeCLINotFound(
-        "`claude` CLI not found on PATH. Install with: npm install -g @anthropic-ai/claude-code"
-    )
+# Binary resolution moved to jarvis_shared so the coder tool server can use
+# the same answer without depending on core. Re-exported here because this
+# module has always been its import site.
+__all__ = ["ClaudeCLINotFound", "resolve_cli", "ClaudeCLIProvider"]
 
 
 class ClaudeCLIProvider(LLMProvider):

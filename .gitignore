@@ -44,3 +44,6 @@ apps/pwa/check.mjs
 
 # Home Assistant runtime config: .storage holds auth tokens and user records.
 data/homeassistant/
+
+# Sandboxed coding-job workspaces: ephemeral, sometimes large.
+data/scratch/

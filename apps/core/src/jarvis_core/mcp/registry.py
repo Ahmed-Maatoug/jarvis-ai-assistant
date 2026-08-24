@@ -25,6 +25,13 @@ _TOOL_META: dict[str, dict[str, object]] = {
     "auto_assemble": {"risk": "low", "requires_confirmation": False},
     "exploded_view": {"risk": "low", "requires_confirmation": False},
     "assembly_status": {"risk": "low", "requires_confirmation": False},
+    # Coding jobs are sandboxed to data/scratch; only delivery escapes it,
+    # so that is the one that has to be confirmed.
+    "code_build": {"risk": "medium", "requires_confirmation": False},
+    "code_jobs": {"risk": "low", "requires_confirmation": False},
+    "code_result": {"risk": "low", "requires_confirmation": False},
+    "code_cancel": {"risk": "low", "requires_confirmation": False},
+    "code_deliver": {"risk": "high", "requires_confirmation": True},
 }
 
 
