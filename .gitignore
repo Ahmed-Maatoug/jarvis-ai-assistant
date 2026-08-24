@@ -47,3 +47,11 @@ data/homeassistant/
 
 # Sandboxed coding-job workspaces: ephemeral, sometimes large.
 data/scratch/
+
+# Webcam captures are photos of the room. Face data is biometric. Neither
+# belongs in version control, even in a private repo.
+data/vision/
+data/faces/
+
+# Downloaded ONNX weights: large, and reproducible from the OpenCV Zoo.
+data/models/

@@ -21,6 +21,8 @@ members = [
     "services/mcp-selfdev",
     "services/mcp-assembly",
     "services/mcp-coder",
+    "services/mcp-search",
+    "services/mcp-vision",
     "packages/shared-py",
 ]
 # Additional MCP servers added in later phases:

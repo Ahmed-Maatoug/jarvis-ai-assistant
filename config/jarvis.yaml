@@ -250,6 +250,14 @@ mcp:
       command: .venv/Scripts/python.exe
       args: ["-m", "mcp_coder.server"]
       autostart: true
+    - name: search
+      command: .venv/Scripts/python.exe
+      args: ["-m", "mcp_search.server"]
+      autostart: true
+    - name: vision
+      command: .venv/Scripts/python.exe
+      args: ["-m", "mcp_vision.server"]
+      autostart: true
     # Phase 3+: filesystem, memory, home-assistant, network-scan, browser, coder, messaging
 
 api:

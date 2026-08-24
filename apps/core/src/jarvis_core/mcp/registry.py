@@ -32,6 +32,17 @@ _TOOL_META: dict[str, dict[str, object]] = {
     "code_result": {"risk": "low", "requires_confirmation": False},
     "code_cancel": {"risk": "low", "requires_confirmation": False},
     "code_deliver": {"risk": "high", "requires_confirmation": True},
+    # Search reaches outward only; read_page refuses private addresses.
+    "web_search": {"risk": "low", "requires_confirmation": False},
+    "read_page": {"risk": "low", "requires_confirmation": False},
+    "search_status": {"risk": "low", "requires_confirmation": False},
+    # Camera capture is privacy-sensitive even when asked for, so it is
+    # rated above a screenshot and stays in the audit log.
+    "look": {"risk": "medium", "requires_confirmation": False},
+    "who_is_there": {"risk": "medium", "requires_confirmation": False},
+    "enroll_face": {"risk": "medium", "requires_confirmation": False},
+    "known_faces": {"risk": "low", "requires_confirmation": False},
+    "camera_status": {"risk": "low", "requires_confirmation": False},
 }
 
 
