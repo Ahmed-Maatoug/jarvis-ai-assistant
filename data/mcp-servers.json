@@ -139,6 +139,16 @@
       "env": {
         "HA_URL": "http://localhost:8123"
       }
+    },
+    "ui": {
+      "command": "C:\\Users\\thund\\jarvis\\.venv\\Scripts\\python.exe",
+      "args": [
+        "-m",
+        "mcp_ui.server"
+      ],
+      "env": {
+        "HA_URL": "http://localhost:8123"
+      }
     }
   }
 }

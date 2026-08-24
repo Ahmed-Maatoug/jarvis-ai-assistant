@@ -385,3 +385,17 @@ async def test_api_404s_on_unknown_assembly(tmp_path, monkeypatch):
     monkeypatch.setattr(api, "ASSEMBLIES", tmp_path)
     with pytest.raises(HTTPException):
         await api.get_assembly("nope")
+
+
+def test_tie_on_anchor_count_goes_to_the_first_part_named():
+    # "Assemble the plate and the post" should start with the plate, not
+    # whichever name sorts higher.
+    parts = {
+        "base-plate": [Anchor("top", "face", (0, 0, 5), (0, 0, 1))],
+        "vertical-post": [Anchor("foot", "face", (0, 0, 0), (0, 0, -1))],
+    }
+    assert solve(parts).placements[0].part == "base-plate"
+
+    # Reversing the request reverses the base, because order is the intent.
+    flipped = {k: parts[k] for k in ("vertical-post", "base-plate")}
+    assert solve(flipped).placements[0].part == "vertical-post"

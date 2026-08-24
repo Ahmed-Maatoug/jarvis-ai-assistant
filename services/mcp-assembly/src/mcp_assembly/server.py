@@ -22,6 +22,7 @@ import os
 from datetime import datetime, timezone
 from pathlib import Path
 
+from jarvis_shared.console import navigate
 from mcp.server import Server
 from mcp.server.stdio import stdio_server
 from mcp.types import ImageContent, TextContent, Tool
@@ -259,6 +260,12 @@ async def _auto_assemble(name: str, parts: list[str], base: str | None) -> list:
     summary.extend(assembly_steps(assembly))
     summary.append("")
     summary.append(f"STL at {stl}")
+
+    # Show it rather than describe it. A finished build the user has to go and
+    # find is the difference between a demo and a tool, and this removes any
+    # chance of claiming something is on screen that isn't.
+    if await navigate("assembly"):
+        summary.append("(opened in the 3D viewer)")
 
     out: list = [TextContent(type="text", text="\n".join(summary))]
     if png:

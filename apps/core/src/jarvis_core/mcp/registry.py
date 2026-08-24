@@ -43,6 +43,9 @@ _TOOL_META: dict[str, dict[str, object]] = {
     "enroll_face": {"risk": "medium", "requires_confirmation": False},
     "known_faces": {"risk": "low", "requires_confirmation": False},
     "camera_status": {"risk": "low", "requires_confirmation": False},
+    # Navigation only changes what the user is looking at.
+    "show_view": {"risk": "low", "requires_confirmation": False},
+    "ui_state": {"risk": "low", "requires_confirmation": False},
 }
 
 

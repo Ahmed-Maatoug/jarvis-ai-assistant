@@ -23,6 +23,7 @@ members = [
     "services/mcp-coder",
     "services/mcp-search",
     "services/mcp-vision",
+    "services/mcp-ui",
     "packages/shared-py",
 ]
 # Additional MCP servers added in later phases:

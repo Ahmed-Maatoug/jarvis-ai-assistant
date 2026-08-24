@@ -27,6 +27,7 @@ members = [
     "mcp-search",
     "mcp-selfdev",
     "mcp-tasks",
+    "mcp-ui",
     "mcp-vision",
     "mcp-workshop",
 ]
@@ -849,12 +850,14 @@ name = "mcp-assembly"
 version = "0.1.0"
 source = { editable = "services/mcp-assembly" }
 dependencies = [
+    { name = "jarvis-shared" },
     { name = "mcp" },
     { name = "mcp-cad" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "jarvis-shared", editable = "packages/shared-py" },
     { name = "mcp", specifier = ">=1.2.0" },
     { name = "mcp-cad", editable = "services/mcp-cad" },
 ]
@@ -1009,6 +1012,23 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [{ name = "mcp", specifier = ">=1.0,<2.0" }]
+
+[[package]]
+name = "mcp-ui"
+version = "0.1.0"
+source = { editable = "services/mcp-ui" }
+dependencies = [
+    { name = "httpx" },
+    { name = "jarvis-shared" },
+    { name = "mcp" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "httpx", specifier = ">=0.27" },
+    { name = "jarvis-shared", editable = "packages/shared-py" },
+    { name = "mcp", specifier = ">=1.2.0" },
+]
 
 [[package]]
 name = "mcp-vision"

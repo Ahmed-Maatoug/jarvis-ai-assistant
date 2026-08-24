@@ -27,7 +27,9 @@ export default function App() {
   const { i18n } = useTranslation()
   const [booted, setBooted] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [view, setView] = useState<'console' | 'workshop' | 'assembly' | 'skills'>('console')
+  // View lives in the store so Jarvis can drive it over the socket.
+  const view = useStore((s) => s.view)
+  const setView = useStore((s) => s.setView)
 
   /* When Jarvis assembles something, bring the workshop to the front. You are
      looking at the console while you talk to him, so a build that only shows

@@ -148,9 +148,12 @@ def solve(parts: dict[str, list[Anchor]], base: str | None = None) -> Assembly:
         return result
 
     # The best base is the most connected part — it minimises tree depth, and
-    # depth is where small angular errors compound.
+    # depth is where small angular errors compound. Ties go to whichever part
+    # was named first, since "assemble the plate and the post" means the plate
+    # is what you start with; breaking ties alphabetically produced backwards
+    # instructions like "start with the post, attach the plate to it".
     if base not in parts:
-        base = max(parts, key=lambda n: (len(parts[n]), n))
+        base = max(parts, key=lambda n: len(parts[n]))
     result.placements.append(Placement(part=base))
 
     placed: dict[str, Placement] = {base: result.placements[0]}

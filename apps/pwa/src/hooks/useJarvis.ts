@@ -123,6 +123,15 @@ export function useJarvis() {
           }
           break
         }
+        case 'navigate': {
+          // Jarvis asked to be looked at. Honouring this is what makes his
+          // "it's on screen" statements true instead of guesses.
+          const v = String(msg.view ?? '')
+          if (v === 'console' || v === 'workshop' || v === 'assembly' || v === 'skills') {
+            useStore.getState().setView(v)
+          }
+          break
+        }
         case 'activity': {
           pushActivity({ kind: String(msg.kind ?? ''), tool: msg.tool as string | undefined })
           break

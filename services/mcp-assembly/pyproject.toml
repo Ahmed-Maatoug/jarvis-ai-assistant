@@ -3,7 +3,7 @@ name = "mcp-assembly"
 version = "0.1.0"
 description = "Automatic part assembly, exploded views and build sequencing for Jarvis"
 requires-python = ">=3.11"
-dependencies = ["mcp>=1.2.0", "mcp-cad"]
+dependencies = ["mcp>=1.2.0", "mcp-cad", "jarvis-shared"]
 
 [project.scripts]
 mcp-assembly = "mcp_assembly.server:main"
@@ -17,3 +17,4 @@ packages = ["src/mcp_assembly"]
 
 [tool.uv.sources]
 mcp-cad = { workspace = true }
+jarvis-shared = { workspace = true }

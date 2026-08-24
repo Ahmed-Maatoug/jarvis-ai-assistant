@@ -1,5 +1,7 @@
 import { create } from 'zustand'
 
+export type ConsoleView = 'console' | 'workshop' | 'assembly' | 'skills'
+
 export type AssistantState = 'idle' | 'listening' | 'thinking' | 'speaking' | 'offline'
 
 export interface Turn {
@@ -38,8 +40,10 @@ interface Store {
   userName: string | null
   activity: Activity[]
   liveMode: boolean
+  view: ConsoleView
 
   pushActivity: (a: Omit<Activity, 'id' | 'ts'>) => void
+  setView: (v: ConsoleView) => void
   setLiveMode: (v: boolean) => void
   setUserName: (n: string | null) => void
   setState: (s: AssistantState) => void
@@ -70,7 +74,9 @@ export const useStore = create<Store>((set) => ({
   userName: null,
   activity: [],
   liveMode: false,
+  view: 'console',
 
+  setView: (v) => set({ view: v }),
   pushActivity: (a) =>
     set((st) => ({
       activity: [...st.activity, { ...a, id: uid(), ts: Date.now() }].slice(-40),
