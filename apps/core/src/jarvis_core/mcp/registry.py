@@ -46,6 +46,15 @@ _TOOL_META: dict[str, dict[str, object]] = {
     # Navigation only changes what the user is looking at.
     "show_view": {"risk": "low", "requires_confirmation": False},
     "ui_state": {"risk": "low", "requires_confirmation": False},
+    # The browser is signed in as the user, so anything that acts in it
+    # is rated above a read. eval can reach anything the page can.
+    "browser_scroll": {"risk": "low", "requires_confirmation": False},
+    "browser_wait_for": {"risk": "low", "requires_confirmation": False},
+    "browser_state": {"risk": "low", "requires_confirmation": False},
+    "browser_press": {"risk": "medium", "requires_confirmation": False},
+    "browser_fill": {"risk": "medium", "requires_confirmation": False},
+    "browser_back": {"risk": "low", "requires_confirmation": False},
+    "browser_eval": {"risk": "medium", "requires_confirmation": False},
 }
 
 

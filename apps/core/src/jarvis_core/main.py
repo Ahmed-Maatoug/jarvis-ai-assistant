@@ -28,6 +28,7 @@ from .safety.budget import BudgetTracker
 from .safety.gate import SafetyGate
 from .session.memory import ConversationMemory
 from .settings import JarvisConfig, SafetyConfig, load
+from .voice.character import VoiceCharacter
 from .tls import ensure_cert, primary_lan_ip
 
 log = jlog.get(__name__)
@@ -99,6 +100,7 @@ def build_app(env, cfg: JarvisConfig, safety: SafetyConfig) -> tuple[FastAPI, Or
         pitch=tts_cfg.edge_pitch,
         volume=tts_cfg.edge_volume,
         consistent_voice=tts_cfg.consistent_voice,
+        character=VoiceCharacter.from_config(getattr(tts_cfg, "character", None)),
     )
 
     @app.on_event("startup")

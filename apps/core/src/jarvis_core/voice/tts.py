@@ -7,9 +7,11 @@ the wire than raw PCM — which matters when every sentence is pushed separately
 
 from __future__ import annotations
 
+import asyncio
 from collections import OrderedDict
 
 from .. import logging as jlog
+from .character import VoiceCharacter, apply_to_mp3
 
 log = jlog.get(__name__)
 
@@ -160,11 +162,13 @@ class SpeechSynth:
         pitch: str = "-2Hz",
         volume: str = "+0%",
         consistent_voice: str = "",
+        character: "VoiceCharacter | None" = None,
     ) -> None:
         self.rate = rate
         self.pitch = pitch
         self.volume = volume
         self.consistent_voice = consistent_voice
+        self.character = character or VoiceCharacter()
         self._ok: bool | None = None
         self._warm = False
         self._cache: "OrderedDict[tuple[str, str], bytes]" = OrderedDict()
@@ -226,6 +230,10 @@ class SpeechSynth:
                 if chunk["type"] == "audio":
                     buf.extend(chunk["data"])
             audio = bytes(buf)
+            # Coloured before caching so repeated phrases do not pay the DSP
+            # cost twice, and so a cache hit sounds identical to a fresh one.
+            if audio:
+                audio = await asyncio.to_thread(apply_to_mp3, audio, self.character)
             if audio and len(text) <= _CACHE_MAX_CHARS:
                 self._cache[key] = audio
                 while len(self._cache) > _CACHE_MAX_ENTRIES:
