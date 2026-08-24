@@ -278,8 +278,11 @@ export default function AssemblyViewer() {
   const activeIndex = step < 0 ? -1 : step
 
   return (
-    <div className="flex h-full w-full flex-col gap-3 p-4 text-[#dcf0f8]">
-      <div className="flex flex-wrap items-center gap-3">
+    /* Same rooting as Workshop and Skills. It has to be positioned and above
+       z-10: the background Scene is absolute, so a static sibling paints
+       underneath it and the whole view is invisible. pt-20 clears the nav. */
+    <div className="pointer-events-auto absolute inset-0 z-20 flex flex-col gap-3 p-4 pt-20 text-[#dcf0f8]">
+      <div className="hud-panel hud-clip flex flex-wrap items-center gap-3 p-3">
         <select
           className="rounded border border-[#163a46] bg-[#08181f] px-3 py-1.5 text-sm"
           value={name ?? ''}
@@ -341,13 +344,16 @@ export default function AssemblyViewer() {
       )}
 
       <div className="flex min-h-0 flex-1 gap-3">
-        <div className="relative min-h-0 flex-1 overflow-hidden rounded border border-[#163a46] bg-[#00060a]">
+        <div className="hud-panel hud-clip relative min-h-0 flex-1 overflow-hidden">
           <Canvas
             dpr={[1, 2]}
             shadows
-            gl={{ antialias: true, powerPreference: 'high-performance' }}
             camera={{ position: [90, 70, 90], fov: 42, near: 0.1, far: 4000 }}
-            onCreated={({ gl }) => gl.setClearColor(new THREE.Color('#00060a'), 1)}
+            // Translucent clear colour so the HUD panel's own gradient and the
+            // reactor behind it still read through, rather than the viewer
+            // punching an opaque black hole in the console.
+            gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
+            onCreated={({ gl }) => gl.setClearColor(new THREE.Color('#00060a'), 0.55)}
           >
             <ambientLight intensity={0.55} />
             <directionalLight position={[60, 90, 40]} intensity={1.5} castShadow />
@@ -380,7 +386,7 @@ export default function AssemblyViewer() {
           )}
         </div>
 
-        <aside className="w-72 shrink-0 overflow-y-auto rounded border border-[#163a46] bg-[#08181f] p-3">
+        <aside className="hud-panel hud-clip w-72 shrink-0 overflow-y-auto p-3">
           <h3 className="mb-2 font-mono text-[0.66rem] uppercase tracking-[0.16em] text-[#5b7a86]">
             Assembly steps
           </h3>
