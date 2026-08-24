@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 
-export type ConsoleView = 'console' | 'workshop' | 'assembly' | 'skills'
+export type ConsoleView =
+  | 'console' | 'workshop' | 'assembly' | 'chemicals' | 'lab' | 'skills'
 
 export type AssistantState = 'idle' | 'listening' | 'thinking' | 'speaking' | 'offline'
 

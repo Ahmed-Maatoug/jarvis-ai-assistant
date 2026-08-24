@@ -275,6 +275,14 @@ mcp:
       command: .venv/Scripts/python.exe
       args: ["-m", "mcp_ui.server"]
       autostart: true
+    - name: chemicals
+      command: .venv/Scripts/python.exe
+      args: ["-m", "mcp_chemicals.server"]
+      autostart: true
+    - name: lab
+      command: .venv/Scripts/python.exe
+      args: ["-m", "mcp_lab.server"]
+      autostart: true
     # Phase 3+: filesystem, memory, home-assistant, network-scan, browser, coder, messaging
 
 api:

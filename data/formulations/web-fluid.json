@@ -1,0 +1,69 @@
+{
+  "name": "web-fluid",
+  "vessel": "beaker",
+  "notes": "PVA + borax cross-linked polymer",
+  "steps": [
+    {
+      "action": "pour",
+      "chemical": "PVA glue",
+      "amount": 100.0,
+      "unit": "ml",
+      "seconds": 0.0,
+      "note": "the polymer backbone",
+      "hazard": "inert",
+      "colour": "#8fb6c4"
+    },
+    {
+      "action": "pour",
+      "chemical": "distilled water",
+      "amount": 100.0,
+      "unit": "ml",
+      "seconds": 0.0,
+      "note": "",
+      "hazard": "inert",
+      "colour": "#8fb6c4"
+    },
+    {
+      "action": "stir",
+      "chemical": "",
+      "amount": 0.0,
+      "unit": "ml",
+      "seconds": 30.0,
+      "note": "until uniform",
+      "hazard": "unknown",
+      "colour": "#5b7a86"
+    },
+    {
+      "action": "pour",
+      "chemical": "borax",
+      "amount": 4.0,
+      "unit": "g",
+      "seconds": 0.0,
+      "note": "the cross-linker, slowly",
+      "hazard": "inert",
+      "colour": "#8fb6c4"
+    },
+    {
+      "action": "stir",
+      "chemical": "",
+      "amount": 0.0,
+      "unit": "ml",
+      "seconds": 60.0,
+      "note": "it will thicken as it links",
+      "hazard": "unknown",
+      "colour": "#5b7a86"
+    },
+    {
+      "action": "observe",
+      "chemical": "",
+      "amount": 0.0,
+      "unit": "ml",
+      "seconds": 0.0,
+      "note": "should string when pulled",
+      "hazard": "unknown",
+      "colour": "#5b7a86"
+    }
+  ],
+  "warnings": [],
+  "updated_at": "2026-08-24T23:35:05.776949+00:00"
+}

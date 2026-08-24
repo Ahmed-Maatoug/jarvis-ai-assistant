@@ -13,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from . import logging as jlog
 from .api import admin as admin_api
 from .api import assembly as assembly_api
+from .api import lab as lab_api
 from .api import skills as skills_api
 from .api import ui as ui_api
 from .api import voice as voice_api
@@ -80,6 +81,7 @@ def build_app(env, cfg: JarvisConfig, safety: SafetyConfig) -> tuple[FastAPI, Or
     app.include_router(skills_api.router)
     app.include_router(assembly_api.router)
     app.include_router(ui_api.router)
+    app.include_router(lab_api.router)
     skills_api.set_registry(registry)
 
     # Preconfigure STT from config so the first phone request doesn't pick defaults.

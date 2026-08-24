@@ -24,6 +24,8 @@ members = [
     "services/mcp-search",
     "services/mcp-vision",
     "services/mcp-ui",
+    "services/mcp-lab",
+    "services/mcp-chemicals",
     "packages/shared-py",
 ]
 # Additional MCP servers added in later phases:

@@ -60,8 +60,11 @@ def test_missing_view_is_rejected(client):
 
 
 def test_views_match_the_consoles_own_switcher():
-    # If these drift, Jarvis can ask for a view the UI cannot show.
-    assert set(ui_api.VIEWS) == {"console", "workshop", "assembly", "skills"}
+    # If these drift, Jarvis can ask for a view the UI cannot show. Keep in
+    # step with ConsoleView in store.ts and the rail in HUD.tsx.
+    assert set(ui_api.VIEWS) == {
+        "console", "workshop", "assembly", "chemicals", "lab", "skills",
+    }
 
 
 # ---------------------------------------------------------------- loopback

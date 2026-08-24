@@ -1,0 +1,201 @@
+"""Tests for the chemical shelf and the lab bench.
+
+The incompatibility rules carry the weight here. A wrong assembly wastes
+filament; a wrong formulation makes chloramine gas in a kitchen. So these check
+that the known-dangerous pairs are caught, that an unknown substance is
+reported as unknown rather than passed over, and that `make` refuses on danger
+instead of asking whether you are sure.
+"""
+
+from __future__ import annotations
+
+import pytest
+from mcp_chemicals import hazards as H
+from mcp_chemicals.store import ChemicalStore
+
+
+# ---------------------------------------------------------------- classifying
+
+
+@pytest.mark.parametrize(
+    "name,expected",
+    [
+        ("sodium hypochlorite", H.OXIDISER),
+        ("household bleach", H.OXIDISER),
+        ("hydrogen peroxide", H.PEROXIDE),
+        ("hydrochloric acid", H.ACID),
+        ("sodium hydroxide", H.BASE),
+        ("ammonia", H.BASE),
+        ("acetone", H.FLAMMABLE),
+        ("isopropyl alcohol", H.FLAMMABLE),
+        ("potassium cyanide", H.TOXIC),
+        ("sodium metal", H.WATER_REACTIVE),
+        ("distilled water", H.INERT),
+        ("borax", H.INERT),
+    ],
+)
+def test_common_substances_are_classified(name, expected):
+    assert H.classify(name) == expected
+
+
+def test_nitric_acid_is_treated_as_an_oxidiser():
+    # It is an acid, but its oxidising behaviour is the dangerous part, and the
+    # oxidiser rules are the ones that need to fire.
+    assert H.classify("nitric acid") == H.OXIDISER
+
+
+def test_an_unrecognised_substance_is_unknown_not_safe():
+    assert H.classify("zorblaxium tetrafluoride") == H.UNKNOWN
+
+
+def test_classification_ignores_case_and_padding():
+    assert H.classify("  SODIUM Hypochlorite  ") == H.OXIDISER
+
+
+# ---------------------------------------------------------------- the rules
+
+
+def test_bleach_and_ammonia_is_flagged_as_danger():
+    problem = H.check_pair(H.OXIDISER, H.BASE)
+    assert problem is not None
+    assert problem.severity == "danger"
+    assert "chloramine" in problem.what
+
+
+def test_the_rules_are_symmetric():
+    # Order of mention must never change the answer.
+    assert H.check_pair(H.ACID, H.OXIDISER) == H.check_pair(H.OXIDISER, H.ACID)
+
+
+@pytest.mark.parametrize(
+    "a,b",
+    [
+        (H.OXIDISER, H.BASE),        # chloramine
+        (H.OXIDISER, H.ACID),        # chlorine
+        (H.OXIDISER, H.FLAMMABLE),   # ignition
+        (H.ACID, H.TOXIC),           # hydrogen cyanide
+        (H.WATER_REACTIVE, H.INERT), # alkali metal in water
+        (H.PEROXIDE, H.FLAMMABLE),   # shock-sensitive
+    ],
+)
+def test_the_serious_pairs_are_all_danger(a, b):
+    problem = H.check_pair(a, b)
+    assert problem is not None and problem.severity == "danger"
+
+
+def test_acid_and_base_is_caution_not_danger():
+    # Exothermic and worth respecting, but it is not in the same class as
+    # generating a war gas, and crying danger at everything trains people to
+    # ignore the word.
+    assert H.check_pair(H.ACID, H.BASE).severity == "caution"
+
+
+def test_unknowns_never_produce_a_pair_warning():
+    assert H.check_pair(H.UNKNOWN, H.OXIDISER) is None
+
+
+def test_inert_substances_do_not_warn():
+    assert H.check_pair(H.INERT, H.INERT) is None
+
+
+# ---------------------------------------------------------------- mixtures
+
+
+def test_a_dangerous_mixture_is_reported():
+    warnings = H.check_mixture([("bleach", H.OXIDISER), ("ammonia", H.BASE)])
+    assert any(w.startswith("[DANGER]") for w in warnings)
+
+
+def test_a_safe_mixture_is_silent():
+    assert H.check_mixture([("PVA glue", H.INERT), ("water", H.INERT)]) == []
+
+
+def test_unknown_substances_are_surfaced_not_ignored():
+    # Silence would read as approval, which is the failure mode to avoid.
+    warnings = H.check_mixture([("water", H.INERT), ("mystery goo", H.UNKNOWN)])
+    assert any("UNKNOWN" in w and "mystery goo" in w for w in warnings)
+
+
+def test_every_dangerous_pair_in_a_longer_list_is_found():
+    warnings = H.check_mixture(
+        [("bleach", H.OXIDISER), ("ammonia", H.BASE), ("acetone", H.FLAMMABLE)]
+    )
+    assert len([w for w in warnings if w.startswith("[DANGER]")]) >= 2
+
+
+def test_storage_advice_exists_for_every_class():
+    for hazard in H.ALL_CLASSES:
+        assert H.storage_advice(hazard)
+
+
+# ---------------------------------------------------------------- the shelf
+
+
+@pytest.fixture
+def shelf(tmp_path):
+    return ChemicalStore(tmp_path / "chem.db")
+
+
+def test_adding_classifies_automatically(shelf):
+    item = shelf.add("sodium hypochlorite", 1000, "ml")
+    assert item["hazard"] == H.OXIDISER
+
+
+def test_an_explicit_hazard_wins_over_the_guess(shelf):
+    assert shelf.add("mystery X", 100, "ml", hazard=H.TOXIC)["hazard"] == H.TOXIC
+
+
+def test_adding_the_same_substance_tops_it_up(shelf):
+    shelf.add("acetone", 500, "ml")
+    assert shelf.add("acetone", 250, "ml")["quantity"] == 750
+
+
+def test_names_are_matched_case_insensitively(shelf):
+    shelf.add("Acetone", 500, "ml")
+    assert shelf.get("acetone") is not None
+
+
+def test_using_decrements_stock(shelf):
+    shelf.add("ethanol", 1000, "ml")
+    ok, message = shelf.use("ethanol", 250)
+    assert ok and shelf.get("ethanol")["quantity"] == 750
+    assert "750" in message
+
+
+def test_stock_cannot_go_negative(shelf):
+    # A shelf that lies about what is left is worse than no shelf.
+    shelf.add("ethanol", 100, "ml")
+    ok, message = shelf.use("ethanol", 500)
+    assert not ok
+    assert shelf.get("ethanol")["quantity"] == 100
+    assert "only 100" in message
+
+
+def test_using_something_absent_fails_clearly(shelf):
+    ok, message = shelf.use("unobtainium", 1)
+    assert not ok and "no unobtainium" in message
+
+
+def test_movements_are_recorded(shelf):
+    shelf.add("borax", 100, "g")
+    shelf.use("borax", 20, "web fluid")
+    reasons = [m["reason"] for m in shelf.movements("borax")]
+    assert "web fluid" in reasons and "initial" in reasons
+
+
+def test_have_reports_what_is_short(shelf):
+    shelf.add("PVA glue", 50, "ml")
+    ok, short = shelf.have([("PVA glue", 100), ("borax", 5)])
+    assert not ok
+    assert any("PVA glue" in s for s in short)
+    assert any("borax" in s and "none" in s for s in short)
+
+
+def test_have_passes_when_stock_is_sufficient(shelf):
+    shelf.add("PVA glue", 500, "ml")
+    assert shelf.have([("PVA glue", 100)]) == (True, [])
+
+
+def test_search_finds_by_formula(shelf):
+    shelf.add("hydrogen peroxide", 100, "ml", formula="H2O2")
+    assert [c["name"] for c in shelf.find("H2O2")] == ["hydrogen peroxide"]

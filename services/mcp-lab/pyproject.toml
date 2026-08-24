@@ -1,0 +1,20 @@
+[project]
+name = "mcp-lab"
+version = "0.1.0"
+description = "Formulations and the lab bench for Jarvis"
+requires-python = ">=3.11"
+dependencies = ["mcp>=1.2.0", "mcp-chemicals", "jarvis-shared"]
+
+[project.scripts]
+mcp-lab = "mcp_lab.server:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mcp_lab"]
+
+[tool.uv.sources]
+mcp-chemicals = { workspace = true }
+jarvis-shared = { workspace = true }

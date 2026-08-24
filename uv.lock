@@ -18,8 +18,10 @@ members = [
     "mcp-assembly",
     "mcp-browser",
     "mcp-cad",
+    "mcp-chemicals",
     "mcp-coder",
     "mcp-homeassistant",
+    "mcp-lab",
     "mcp-materials",
     "mcp-memory",
     "mcp-pc-control",
@@ -889,6 +891,17 @@ dependencies = [
 requires-dist = [{ name = "mcp", specifier = ">=1.0,<2.0" }]
 
 [[package]]
+name = "mcp-chemicals"
+version = "0.1.0"
+source = { editable = "services/mcp-chemicals" }
+dependencies = [
+    { name = "mcp" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "mcp", specifier = ">=1.2.0" }]
+
+[[package]]
 name = "mcp-coder"
 version = "0.1.0"
 source = { editable = "services/mcp-coder" }
@@ -916,6 +929,23 @@ dependencies = [
 requires-dist = [
     { name = "httpx", specifier = ">=0.27" },
     { name = "mcp", specifier = ">=1.0,<2.0" },
+]
+
+[[package]]
+name = "mcp-lab"
+version = "0.1.0"
+source = { editable = "services/mcp-lab" }
+dependencies = [
+    { name = "jarvis-shared" },
+    { name = "mcp" },
+    { name = "mcp-chemicals" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "jarvis-shared", editable = "packages/shared-py" },
+    { name = "mcp", specifier = ">=1.2.0" },
+    { name = "mcp-chemicals", editable = "services/mcp-chemicals" },
 ]
 
 [[package]]

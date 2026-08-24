@@ -149,6 +149,26 @@
       "env": {
         "HA_URL": "http://localhost:8123"
       }
+    },
+    "chemicals": {
+      "command": "C:\\Users\\thund\\jarvis\\.venv\\Scripts\\python.exe",
+      "args": [
+        "-m",
+        "mcp_chemicals.server"
+      ],
+      "env": {
+        "HA_URL": "http://localhost:8123"
+      }
+    },
+    "lab": {
+      "command": "C:\\Users\\thund\\jarvis\\.venv\\Scripts\\python.exe",
+      "args": [
+        "-m",
+        "mcp_lab.server"
+      ],
+      "env": {
+        "HA_URL": "http://localhost:8123"
+      }
     }
   }
 }

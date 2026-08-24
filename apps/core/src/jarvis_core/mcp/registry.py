@@ -55,6 +55,21 @@ _TOOL_META: dict[str, dict[str, object]] = {
     "browser_fill": {"risk": "medium", "requires_confirmation": False},
     "browser_back": {"risk": "low", "requires_confirmation": False},
     "browser_eval": {"risk": "medium", "requires_confirmation": False},
+    # Chemistry: reads are free, stock changes are tracked, and making a
+    # formulation consumes real material, so that one is confirmed.
+    "add_chemical": {"risk": "low", "requires_confirmation": False},
+    "list_chemicals": {"risk": "low", "requires_confirmation": False},
+    "find_chemical": {"risk": "low", "requires_confirmation": False},
+    "check_compatibility": {"risk": "low", "requires_confirmation": False},
+    "chemical_history": {"risk": "low", "requires_confirmation": False},
+    "use_chemical": {"risk": "medium", "requires_confirmation": False},
+    "remove_chemical": {"risk": "medium", "requires_confirmation": True},
+    "new_formulation": {"risk": "low", "requires_confirmation": False},
+    "add_step": {"risk": "low", "requires_confirmation": False},
+    "show_formulation": {"risk": "low", "requires_confirmation": False},
+    "list_formulations": {"risk": "low", "requires_confirmation": False},
+    "delete_formulation": {"risk": "medium", "requires_confirmation": True},
+    "make_formulation": {"risk": "medium", "requires_confirmation": True},
 }
 
 

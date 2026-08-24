@@ -13,6 +13,8 @@ import {
 import Skills from './components/Skills'
 import TvView from './components/TvView'
 import AssemblyViewer, { isAssemblyTool } from './components/AssemblyViewer'
+import Chemicals from './components/Chemicals'
+import LabViewer from './components/LabViewer'
 import Workshop from './components/Workshop'
 import { useBuildWatch } from './hooks/useBuildWatch'
 import { useJarvis } from './hooks/useJarvis'
@@ -126,6 +128,10 @@ export default function App() {
             />
           ) : view === 'assembly' ? (
             <AssemblyViewer />
+          ) : view === 'chemicals' ? (
+            <Chemicals />
+          ) : view === 'lab' ? (
+            <LabViewer />
           ) : view === 'skills' ? (
             <Skills />
           ) : (
