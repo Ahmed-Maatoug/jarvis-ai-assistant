@@ -1,6 +1,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useLoader } from '@react-three/fiber'
-import { Bounds, Grid, OrbitControls } from '@react-three/drei'
+import { Bounds, ContactShadows, Grid, OrbitControls } from '@react-three/drei'
+import { Bloom, EffectComposer, Vignette } from '@react-three/postprocessing'
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js'
 import * as THREE from 'three'
 import { useStore } from '../store'
@@ -111,13 +112,21 @@ function Part({ placement, index, explode, visible, active, dimmed }: PartProps)
 
     g.position.lerp(target, Math.min(1, delta * 6))
 
+    // Distance still to travel drives the glow, so a part burns brightest in
+    // flight and cools as it seats. Bloom turns that into the part visibly
+    // locking home rather than just arriving.
+    const travelling = Math.min(1, g.position.distanceTo(target) / 25)
+
     const wantOpacity = visible ? (dimmed ? 0.22 : 1) : 0
+    const wantGlow = visible ? (active ? 0.85 : 0.12) + travelling * 1.1 : 0
+
     g.traverse((child) => {
       const mesh = child as THREE.Mesh
       const mat = mesh.material as THREE.MeshStandardMaterial | undefined
       if (!mat || Array.isArray(mat)) return
       mat.opacity += (wantOpacity - mat.opacity) * Math.min(1, delta * 8)
       mat.transparent = mat.opacity < 0.99
+      mat.emissiveIntensity += (wantGlow - mat.emissiveIntensity) * Math.min(1, delta * 7)
     })
   })
 
@@ -134,12 +143,12 @@ function Part({ placement, index, explode, visible, active, dimmed }: PartProps)
       >
         <meshStandardMaterial
           color={colour}
-          metalness={0.35}
-          roughness={0.35}
+          metalness={0.45}
+          roughness={0.28}
           transparent
           opacity={0}
-          emissive={active ? colour : '#000000'}
-          emissiveIntensity={active ? 0.55 : 0}
+          emissive={colour}
+          emissiveIntensity={0}
         />
       </mesh>
     </group>
@@ -354,7 +363,14 @@ export default function AssemblyViewer() {
               position={[0, -0.01, 0]}
             />
             {data && <Rig data={data} explode={explode} upTo={upTo} activeIndex={activeIndex} />}
+            <ContactShadows position={[0, -0.02, 0]} opacity={0.5} scale={400} blur={2.4} far={120} />
             <OrbitControls makeDefault enableDamping dampingFactor={0.08} />
+            {/* Same treatment as the console: the emissive materials are
+                deliberately over-bright so bloom turns them into real glow. */}
+            <EffectComposer multisampling={0}>
+              <Bloom intensity={0.9} luminanceThreshold={0.22} luminanceSmoothing={0.9} mipmapBlur />
+              <Vignette eskil={false} offset={0.2} darkness={0.75} />
+            </EffectComposer>
           </Canvas>
 
           {!data && !error && (

@@ -5,98 +5,140 @@
       "args": [
         "-m",
         "mcp_pc_control.server"
-      ]
+      ],
+      "env": {
+        "HA_URL": "http://localhost:8123"
+      }
     },
     "memory": {
       "command": "C:\\Users\\thund\\jarvis\\.venv\\Scripts\\python.exe",
       "args": [
         "-m",
         "mcp_memory.server"
-      ]
+      ],
+      "env": {
+        "HA_URL": "http://localhost:8123"
+      }
     },
     "materials": {
       "command": "C:\\Users\\thund\\jarvis\\.venv\\Scripts\\python.exe",
       "args": [
         "-m",
         "mcp_materials.server"
-      ]
+      ],
+      "env": {
+        "HA_URL": "http://localhost:8123"
+      }
     },
     "reminders": {
       "command": "C:\\Users\\thund\\jarvis\\.venv\\Scripts\\python.exe",
       "args": [
         "-m",
         "mcp_reminders.server"
-      ]
+      ],
+      "env": {
+        "HA_URL": "http://localhost:8123"
+      }
     },
     "cad": {
       "command": "C:\\Users\\thund\\jarvis\\.venv\\Scripts\\python.exe",
       "args": [
         "-m",
         "mcp_cad.server"
-      ]
+      ],
+      "env": {
+        "HA_URL": "http://localhost:8123"
+      }
     },
     "workshop": {
       "command": "C:\\Users\\thund\\jarvis\\.venv\\Scripts\\python.exe",
       "args": [
         "-m",
         "mcp_workshop.server"
-      ]
+      ],
+      "env": {
+        "HA_URL": "http://localhost:8123"
+      }
     },
     "browser": {
       "command": "C:\\Users\\thund\\jarvis\\.venv\\Scripts\\python.exe",
       "args": [
         "-m",
         "mcp_browser.server"
-      ]
+      ],
+      "env": {
+        "HA_URL": "http://localhost:8123"
+      }
     },
     "home": {
       "command": "C:\\Users\\thund\\jarvis\\.venv\\Scripts\\python.exe",
       "args": [
         "-m",
         "mcp_homeassistant.server"
-      ]
+      ],
+      "env": {
+        "HA_URL": "http://localhost:8123"
+      }
     },
     "selfdev": {
       "command": "C:\\Users\\thund\\jarvis\\.venv\\Scripts\\python.exe",
       "args": [
         "-m",
         "mcp_selfdev.server"
-      ]
+      ],
+      "env": {
+        "HA_URL": "http://localhost:8123"
+      }
     },
     "tasks": {
       "command": "C:\\Users\\thund\\jarvis\\.venv\\Scripts\\python.exe",
       "args": [
         "-m",
         "mcp_tasks.server"
-      ]
+      ],
+      "env": {
+        "HA_URL": "http://localhost:8123"
+      }
     },
     "assembly": {
       "command": "C:\\Users\\thund\\jarvis\\.venv\\Scripts\\python.exe",
       "args": [
         "-m",
         "mcp_assembly.server"
-      ]
+      ],
+      "env": {
+        "HA_URL": "http://localhost:8123"
+      }
     },
     "coder": {
       "command": "C:\\Users\\thund\\jarvis\\.venv\\Scripts\\python.exe",
       "args": [
         "-m",
         "mcp_coder.server"
-      ]
+      ],
+      "env": {
+        "HA_URL": "http://localhost:8123"
+      }
     },
     "search": {
       "command": "C:\\Users\\thund\\jarvis\\.venv\\Scripts\\python.exe",
       "args": [
         "-m",
         "mcp_search.server"
-      ]
+      ],
+      "env": {
+        "HA_URL": "http://localhost:8123"
+      }
     },
     "vision": {
       "command": "C:\\Users\\thund\\jarvis\\.venv\\Scripts\\python.exe",
       "args": [
         "-m",
         "mcp_vision.server"
-      ]
+      ],
+      "env": {
+        "HA_URL": "http://localhost:8123"
+      }
     }
   }
 }
