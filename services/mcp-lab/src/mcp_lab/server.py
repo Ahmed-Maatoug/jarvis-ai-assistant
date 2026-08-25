@@ -63,7 +63,11 @@ async def list_tools() -> list[Tool]:
                 "type": "object",
                 "properties": {
                     "name": {"type": "string"},
-                    "vessel": {"type": "string", "enum": ["beaker", "flask", "jar"]},
+                    "vessel": {
+                        "type": "string",
+                        "enum": ["beaker", "flask", "cylinder", "round"],
+                        "description": "beaker, conical flask, graduated cylinder or round-bottom.",
+                    },
                     "notes": {"type": "string", "description": "What it is for."},
                 },
                 "required": ["name"],

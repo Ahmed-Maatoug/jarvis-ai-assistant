@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
+import { CATEGORIES, REAGENTS, hazardColour, liquidColour } from '../reagents'
 import { useStore } from '../store'
 
 /* The shelf.
 
-   The materials panel counts parts; this counts substances, and adds the one
-   thing a parts bin never needs — what may not stand next to what. Hazard
-   colour is the same language the lab bench uses, so an oxidiser looks like an
-   oxidiser in both places. */
+   Left: a catalogue to stock from, so the inventory isn't an empty box that
+   has to be typed into on day one. Middle: what you actually own. Right: what
+   the selected substance is and what it must not stand next to.
+
+   Same arrangement as the workshop, for the same reason — you are always
+   either adding to stock or reading it, and those want to be side by side. */
 
 interface Chemical {
   id: number
@@ -22,31 +25,18 @@ interface Chemical {
   storage_advice?: string
 }
 
-// Matches formulations.py, so the shelf and the bench never disagree.
-const HAZARD_COLOUR: Record<string, string> = {
-  oxidiser: '#ffb340',
-  flammable: '#f2738c',
-  acid: '#e6d973',
-  base: '#6be0ad',
-  water_reactive: '#ff4d6a',
-  toxic: '#a69ef2',
-  corrosive: '#ff9a4c',
-  peroxide: '#52c7e6',
-  inert: '#8fb6c4',
-  unknown: '#5b7a86',
-}
-
-const colourOf = (h: string) => HAZARD_COLOUR[h] ?? HAZARD_COLOUR.unknown
-
 export function isChemicalTool(tool?: string): boolean {
   return !!tool && (tool.includes('add_chemical') || tool.includes('use_chemical')
-    || tool.includes('remove_chemical'))
+    || tool.includes('remove_chemical') || tool.includes('make_formulation'))
 }
 
 export default function Chemicals() {
   const [items, setItems] = useState<Chemical[]>([])
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<Chemical | null>(null)
+  const [category, setCategory] = useState<string>(CATEGORIES[0])
+  const [busy, setBusy] = useState<string | null>(null)
+  const [note, setNote] = useState<string | null>(null)
   const activity = useStore((s) => s.activity)
 
   const refresh = () =>
@@ -58,11 +48,38 @@ export default function Chemicals() {
   useEffect(() => { void refresh() }, [])
 
   // Stock changes whenever Jarvis adds or consumes something, so follow along
-  // rather than making the user reload to see their own shelf.
+  // rather than making you reload to see your own shelf.
   useEffect(() => {
     const ev = [...activity].reverse().find((a) => isChemicalTool(a.tool))
     if (ev && ev.kind === 'tool_result') void refresh()
   }, [activity])
+
+  const stock = async (name: string, quantity: number) => {
+    const preset = REAGENTS.find((r) => r.name === name)
+    setBusy(name)
+    setNote(null)
+    try {
+      const res = await fetch('/api/lab/chemicals', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name,
+          quantity,
+          unit: preset?.unit ?? 'ml',
+          formula: preset?.formula ?? '',
+          concentration: preset?.concentration ?? '',
+          hazard: preset?.hazard ?? '',
+        }),
+      })
+      if (!res.ok) throw new Error(await res.text())
+      await refresh()
+      setNote(`Added ${quantity} ${preset?.unit ?? 'ml'} of ${name}`)
+    } catch {
+      setNote(`Could not add ${name}`)
+    } finally {
+      setBusy(null)
+    }
+  }
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -80,8 +97,64 @@ export default function Chemicals() {
     return Object.entries(counts).sort((a, b) => b[1] - a[1])
   }, [items])
 
+  const owned = useMemo(() => new Set(items.map((c) => c.name.toLowerCase())), [items])
+  const catalogue = REAGENTS.filter((r) => r.category === category)
+
   return (
     <div className="pointer-events-auto absolute inset-0 z-20 flex gap-3 p-4 pt-20 text-[#dcf0f8]">
+      {/* --------------------------------------------------- catalogue */}
+      <aside className="hud-panel hud-clip flex w-64 shrink-0 flex-col gap-2 p-3">
+        <div className="font-mono text-[0.66rem] uppercase tracking-[0.16em] text-[#5b7a86]">
+          Add to shelf
+        </div>
+
+        <select
+          className="border border-[#163a46] bg-[#08181f] px-2 py-1 text-xs"
+          value={category}
+          onChange={(e) => setCategory(e.target.value)}
+        >
+          {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+        </select>
+
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <ul className="flex flex-col gap-1">
+            {catalogue.map((r) => (
+              <li key={r.name}>
+                <button
+                  disabled={busy === r.name}
+                  onClick={() => stock(r.name, r.unit === 'g' ? 100 : 500)}
+                  title={`Add 500 ${r.unit} of ${r.name}`}
+                  className="flex w-full items-center gap-2 border border-[#163a46] px-2 py-1.5 text-left text-xs transition hover:border-[#00d9ff]/60 hover:bg-[#0c222b] disabled:opacity-40"
+                >
+                  <span
+                    className="h-4 w-4 shrink-0 rounded-sm border border-white/20"
+                    style={{ background: r.colour }}
+                  />
+                  <span className="min-w-0 flex-1 truncate">
+                    {r.name}
+                    {r.concentration && (
+                      <span className="ml-1 text-[#5b7a86]">{r.concentration}</span>
+                    )}
+                  </span>
+                  <span
+                    className="shrink-0 font-mono text-[9px] uppercase"
+                    style={{ color: hazardColour(r.hazard) }}
+                  >
+                    {owned.has(r.name.toLowerCase()) ? '+' : r.unit}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {note && <div className="text-[11px] text-[#6be0ad]">{note}</div>}
+        <p className="text-[10px] leading-snug text-[#5b7a86]">
+          Adds 500 ml (or 100 g). Say &ldquo;add 2 litres of ethanol&rdquo; for an exact amount.
+        </p>
+      </aside>
+
+      {/* --------------------------------------------------- the shelf */}
       <section className="hud-panel hud-clip flex min-w-0 flex-1 flex-col gap-3 p-3">
         <div className="flex items-center gap-3">
           <input
@@ -100,9 +173,9 @@ export default function Chemicals() {
             <span
               key={hazard}
               className="flex items-center gap-1.5 border border-[#163a46] px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.12em]"
-              style={{ color: colourOf(hazard) }}
+              style={{ color: hazardColour(hazard) }}
             >
-              <span className="inline-block h-2 w-2" style={{ background: colourOf(hazard) }} />
+              <span className="inline-block h-2 w-2" style={{ background: hazardColour(hazard) }} />
               {hazard} {count}
             </span>
           ))}
@@ -111,7 +184,7 @@ export default function Chemicals() {
         <div className="min-h-0 flex-1 overflow-y-auto">
           {shown.length === 0 ? (
             <p className="p-4 text-sm text-[#5b7a86]">
-              The shelf is empty. Tell Jarvis what you have.
+              The shelf is empty. Add something from the catalogue, or tell Jarvis what you have.
             </p>
           ) : (
             <ul className="flex flex-col">
@@ -124,9 +197,14 @@ export default function Chemicals() {
                     (selected?.id === c.id ? 'bg-[#0c222b]' : '')
                   }
                 >
+                  {/* The liquid's real colour, then its hazard class. */}
+                  <span
+                    className="h-5 w-5 shrink-0 rounded-sm border border-white/15"
+                    style={{ background: liquidColour(c.name, c.hazard) }}
+                  />
                   <span
                     className="h-6 w-1 shrink-0"
-                    style={{ background: colourOf(c.hazard) }}
+                    style={{ background: hazardColour(c.hazard) }}
                     title={c.hazard}
                   />
                   <span className="min-w-0 flex-1 truncate text-sm">
@@ -150,6 +228,7 @@ export default function Chemicals() {
         </div>
       </section>
 
+      {/* --------------------------------------------------- detail */}
       <aside className="hud-panel hud-clip w-72 shrink-0 overflow-y-auto p-3">
         <h3 className="mb-2 font-mono text-[0.66rem] uppercase tracking-[0.16em] text-[#5b7a86]">
           {selected ? 'Substance' : 'Shelf'}
@@ -161,10 +240,19 @@ export default function Chemicals() {
           </p>
         ) : (
           <div className="flex flex-col gap-3 text-sm">
-            <div>
-              <div className="text-base">{selected.name}</div>
-              <div className="font-mono text-xs" style={{ color: colourOf(selected.hazard) }}>
-                {selected.hazard}
+            <div className="flex items-center gap-3">
+              <span
+                className="h-10 w-10 shrink-0 rounded-sm border border-white/20"
+                style={{ background: liquidColour(selected.name, selected.hazard) }}
+              />
+              <div className="min-w-0">
+                <div className="truncate text-base">{selected.name}</div>
+                <div
+                  className="font-mono text-xs"
+                  style={{ color: hazardColour(selected.hazard) }}
+                >
+                  {selected.hazard}
+                </div>
               </div>
             </div>
 
@@ -197,18 +285,25 @@ export default function Chemicals() {
               )}
             </dl>
 
+            <div className="flex gap-2">
+              <button
+                onClick={() => stock(selected.name, selected.unit === 'g' ? 100 : 500)}
+                className="flex-1 border border-[#163a46] px-2 py-1 text-xs transition hover:border-[#00d9ff]/60"
+              >
+                Restock
+              </button>
+            </div>
+
             {selected.storage_advice && (
               <div
                 className="border-l-2 px-2 py-1.5 text-xs"
-                style={{ borderColor: colourOf(selected.hazard), color: '#86a9b6' }}
+                style={{ borderColor: hazardColour(selected.hazard), color: '#86a9b6' }}
               >
                 {selected.storage_advice}
               </div>
             )}
 
-            {selected.notes && (
-              <p className="text-xs text-[#5b7a86]">{selected.notes}</p>
-            )}
+            {selected.notes && <p className="text-xs text-[#5b7a86]">{selected.notes}</p>}
           </div>
         )}
       </aside>

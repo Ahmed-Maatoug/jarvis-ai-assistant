@@ -1,0 +1,61 @@
+{
+  "name": "copper-sulfate-solution",
+  "vessel": "flask",
+  "notes": "0.5M CuSO4 - the classic blue",
+  "steps": [
+    {
+      "action": "pour",
+      "chemical": "distilled water",
+      "amount": 200.0,
+      "unit": "ml",
+      "seconds": 0.0,
+      "note": "solvent first",
+      "hazard": "inert",
+      "colour": "#8fb6c4"
+    },
+    {
+      "action": "pour",
+      "chemical": "copper(II) sulfate",
+      "amount": 40.0,
+      "unit": "g",
+      "seconds": 0.0,
+      "note": "add slowly while stirring",
+      "hazard": "toxic",
+      "colour": "#a69ef2"
+    },
+    {
+      "action": "stir",
+      "chemical": "",
+      "amount": 0.0,
+      "unit": "ml",
+      "seconds": 90.0,
+      "note": "until fully dissolved - deep blue",
+      "hazard": "unknown",
+      "colour": "#5b7a86"
+    },
+    {
+      "action": "pour",
+      "chemical": "iron(III) chloride",
+      "amount": 30.0,
+      "unit": "ml",
+      "seconds": 0.0,
+      "note": "for contrast",
+      "hazard": "unknown",
+      "colour": "#5b7a86"
+    },
+    {
+      "action": "stir",
+      "chemical": "",
+      "amount": 0.0,
+      "unit": "ml",
+      "seconds": 45.0,
+      "note": "",
+      "hazard": "unknown",
+      "colour": "#5b7a86"
+    }
+  ],
+  "warnings": [
+    "[UNKNOWN] No hazard data for: iron(III) chloride. Check a safety data sheet before mixing - this is not a clean bill of health."
+  ],
+  "updated_at": "2026-08-24T23:55:50.724627+00:00"
+}

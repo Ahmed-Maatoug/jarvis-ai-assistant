@@ -11,7 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Body, HTTPException
 
 from .. import logging as jlog
 
@@ -35,6 +35,57 @@ async def chemicals() -> list[dict[str, Any]]:
     except Exception as exc:  # noqa: BLE001
         log.warning("lab.chemicals_failed", error=str(exc)[:200])
         return []
+
+
+@router.post("/chemicals")
+async def add_chemical(payload: dict = Body(...)) -> dict[str, Any]:
+    """Put something on the shelf from the console.
+
+    The same store the tool server writes to, so a substance added by hand and
+    one added by voice are the same row - there is no second inventory.
+    """
+    name = str(payload.get("name", "")).strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="name is required")
+    try:
+        quantity = float(payload.get("quantity", 0))
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="quantity must be a number") from None
+
+    item = _store().add(
+        name=name,
+        quantity=quantity,
+        unit=str(payload.get("unit", "ml")),
+        formula=str(payload.get("formula", "")),
+        cas=str(payload.get("cas", "")),
+        concentration=str(payload.get("concentration", "")),
+        hazard=str(payload.get("hazard", "")),
+        location=str(payload.get("location", "")),
+        notes=str(payload.get("notes", "")),
+    )
+    return item
+
+
+@router.post("/chemicals/use")
+async def use_chemical(payload: dict = Body(...)) -> dict[str, Any]:
+    """Take some off the shelf. Refuses rather than going negative."""
+    name = str(payload.get("name", "")).strip()
+    try:
+        amount = float(payload.get("amount", 0))
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="amount must be a number") from None
+
+    ok, message = _store().use(name, amount, str(payload.get("reason", "console")))
+    if not ok:
+        raise HTTPException(status_code=409, detail=message)
+    return {"ok": True, "message": message}
+
+
+@router.delete("/chemicals/{name}")
+async def remove_chemical(name: str) -> dict[str, Any]:
+    if not _store().remove(name):
+        raise HTTPException(status_code=404, detail="not on the shelf")
+    return {"ok": True}
 
 
 @router.get("/formulations")
