@@ -36,8 +36,29 @@ const POUR = 0.80
 const RIGHT = 0.90
 
 const CARRY_Y = 3.6
-const POUR_TILT = -1.15          // enough to run, not enough to dump
-const POUR_SPOT = new THREE.Vector3(1.5, CARRY_Y, 0.3)
+const POUR_TILT = -0.92          // enough to run, not enough to dump
+
+/* Where the neck opening sits in the bottle's own coordinates, and where it
+   has to end up in the world.
+
+   The first version positioned the bottle's *base* and drew the stream at a
+   guessed offset. Tilting swings the neck a long way — at this angle the spout
+   ends up 2.85 units sideways and 1.27 up from the base — so the bottle was
+   pouring into empty air 4.35 units from the flask.
+
+   Deriving position from the spout instead of the other way round means the
+   opening is over the mouth at whatever angle it happens to be tilted to, and
+   the stream can start from exactly the same point. */
+const SPOUT_LOCAL = new THREE.Vector3(0, 3.12, 0)
+// Comfortably clear of the tallest vessel mouth (3.8 on the cylinder), so
+// the bottle pours from above rather than lying across the glass.
+const SPOUT_TARGET = new THREE.Vector3(0, 5.15, 0)
+
+/** Where the bottle's origin must be for its spout to sit at `target`. */
+function baseForSpout(target: THREE.Vector3, tilt: number): THREE.Vector3 {
+  const swung = SPOUT_LOCAL.clone().applyAxisAngle(new THREE.Vector3(0, 0, 1), tilt)
+  return target.clone().sub(swung)
+}
 
 // Below this chroma a liquid behaves as a solvent rather than a colourant.
 const SOLVENT_CHROMA = 0.45
@@ -51,12 +72,24 @@ function phase(t: number, from: number, to: number): number {
   return (t - from) / (to - from)
 }
 
+/** Rest positions along the back of the bench.
+ *
+ *  Spacing tightens and a second row opens as the count grows, so a
+ *  twelve-reagent formulation still fits the frame instead of marching off
+ *  the sides. Nothing here assumes three bottles. */
 function restingSpots(count: number): THREE.Vector3[] {
-  const spacing = 2.9
-  const start = -((count - 1) * spacing) / 2
-  return Array.from({ length: count }, (_, i) =>
-    new THREE.Vector3(start + i * spacing, 0, -5.2),
-  )
+  const perRow = count <= 6 ? count : Math.ceil(count / 2)
+  const spacing = Math.max(1.9, Math.min(2.9, 17 / Math.max(1, perRow)))
+  const out: THREE.Vector3[] = []
+
+  for (let i = 0; i < count; i++) {
+    const row = Math.floor(i / perRow)
+    const inRow = i % perRow
+    const width = Math.min(perRow, count - row * perRow)
+    const start = -((width - 1) * spacing) / 2
+    out.push(new THREE.Vector3(start + inRow * spacing, 0, -5.2 - row * 2.6))
+  }
+  return out
 }
 
 interface Live {
@@ -90,12 +123,14 @@ function Bottle({ home, colour, hazard, index, live, activeIndex }: {
       const carry = easeInOut(phase(t, LIFT, TRAVEL))
       const back = easeInOut(phase(t, RIGHT, 1))
 
+      // Tilt is resolved first, because where the bottle has to stand depends
+      // on how far its neck has swung.
+      tilt = POUR_TILT * (easeInOut(phase(t, TRAVEL, TIP)) - easeInOut(phase(t, POUR, RIGHT)))
+
       const raised = home.clone()
       raised.y = home.y + (CARRY_Y - home.y) * Math.max(lift, carry)
-      const carried = raised.lerp(POUR_SPOT, carry)
+      const carried = raised.lerp(baseForSpout(SPOUT_TARGET, tilt), carry)
       target = carried.lerp(home, back)
-
-      tilt = POUR_TILT * (easeInOut(phase(t, TRAVEL, TIP)) - easeInOut(phase(t, POUR, RIGHT)))
     }
 
     // Eased rather than snapped, so scrubbing to another step puts the bottle
@@ -125,11 +160,11 @@ function Stream({ colour, live, capacity }: {
     const running = pouring && t > TIP && t < POUR
 
     const surface = fill * capacity
-    const top = CARRY_Y + 0.2
-    const drop = Math.max(0.25, top - surface)
+    const drop = Math.max(0.25, SPOUT_TARGET.y - surface)
 
+    // Spans spout to surface exactly, and shortens as the level climbs.
     m.scale.y = drop
-    m.position.set(0.55, surface + drop / 2, 0.12)
+    m.position.set(SPOUT_TARGET.x, surface + drop / 2, SPOUT_TARGET.z)
 
     const mat = m.material as THREE.MeshStandardMaterial
     mat.opacity += ((running ? 0.9 : 0) - mat.opacity) * Math.min(1, delta * 12)
@@ -173,7 +208,7 @@ function Splash({ colour, live, capacity }: {
     m.visible = mat.opacity > 0.02
   })
   return (
-    <mesh ref={ref} position={[0.5, 0, 0.12]} rotation={[-Math.PI / 2, 0, 0]}>
+    <mesh ref={ref} position={[SPOUT_TARGET.x, 0, SPOUT_TARGET.z]} rotation={[-Math.PI / 2, 0, 0]}>
       <ringGeometry args={[0.1, 0.4, 24]} />
       <meshBasicMaterial color={colour} transparent opacity={0} side={THREE.DoubleSide} />
     </mesh>
