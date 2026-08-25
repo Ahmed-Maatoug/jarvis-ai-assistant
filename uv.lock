@@ -20,6 +20,7 @@ members = [
     "mcp-cad",
     "mcp-chemicals",
     "mcp-coder",
+    "mcp-filesystem",
     "mcp-homeassistant",
     "mcp-lab",
     "mcp-materials",
@@ -916,6 +917,17 @@ requires-dist = [
     { name = "jarvis-shared", editable = "packages/shared-py" },
     { name = "mcp", specifier = ">=1.2.0" },
 ]
+
+[[package]]
+name = "mcp-filesystem"
+version = "0.1.0"
+source = { editable = "services/mcp-filesystem" }
+dependencies = [
+    { name = "mcp" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "mcp", specifier = ">=1.2.0" }]
 
 [[package]]
 name = "mcp-homeassistant"

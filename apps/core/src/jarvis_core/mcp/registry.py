@@ -88,6 +88,14 @@ _TOOL_META: dict[str, dict[str, object]] = {
     "video_status": {"risk": "low", "requires_confirmation": False},
     "list_videos": {"risk": "low", "requires_confirmation": False},
     "list_voices": {"risk": "low", "requires_confirmation": False},
+    # Reads are fenced to the allowed roots; writes and moves change the
+    # user's own files, so they are confirmed. There is no delete.
+    "list_files": {"risk": "low", "requires_confirmation": False},
+    "read_file": {"risk": "low", "requires_confirmation": False},
+    "find_files": {"risk": "low", "requires_confirmation": False},
+    "file_info": {"risk": "low", "requires_confirmation": False},
+    "write_file": {"risk": "medium", "requires_confirmation": True},
+    "move_file": {"risk": "medium", "requires_confirmation": True},
 }
 
 
