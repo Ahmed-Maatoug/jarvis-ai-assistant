@@ -96,6 +96,11 @@ _TOOL_META: dict[str, dict[str, object]] = {
     "file_info": {"risk": "low", "requires_confirmation": False},
     "write_file": {"risk": "medium", "requires_confirmation": True},
     "move_file": {"risk": "medium", "requires_confirmation": True},
+    # Scanning is read-only and scoped to networks this machine is on.
+    "survey_network": {"risk": "low", "requires_confirmation": False},
+    "known_devices": {"risk": "low", "requires_confirmation": False},
+    "scan_host": {"risk": "low", "requires_confirmation": False},
+    "network_status": {"risk": "low", "requires_confirmation": False},
 }
 
 

@@ -1,0 +1,22 @@
+# Devices found on the local network. Regenerate with survey_network.
+devices:
+  - ip: 192.168.1.1
+    mac: 40:86:cb:43:07:85
+    vendor: Zyxel / ISP router
+    guess: router
+    ports: [22, 80, 443]
+    services: [ssh, web, web (tls)]
+  - ip: 192.168.1.11
+    mac: 1c:af:4a:58:95:9c
+    guess: unknown
+  - ip: 192.168.1.12
+    hostname: Shadow
+    guess: windows machine
+    ports: [445]
+    services: [windows file sharing]
+  - ip: 192.168.1.18
+    mac: 76:47:c0:95:6f:dd
+    guess: unknown
+  - ip: 192.168.1.22
+    mac: 66:2c:2b:33:8a:e9
+    guess: unknown

@@ -25,6 +25,7 @@ members = [
     "mcp-lab",
     "mcp-materials",
     "mcp-memory",
+    "mcp-network-scan",
     "mcp-pc-control",
     "mcp-reminders",
     "mcp-search",
@@ -982,6 +983,21 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [{ name = "mcp", specifier = ">=1.0,<2.0" }]
+
+[[package]]
+name = "mcp-network-scan"
+version = "0.1.0"
+source = { editable = "services/mcp-network-scan" }
+dependencies = [
+    { name = "mcp" },
+    { name = "psutil" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "mcp", specifier = ">=1.2.0" },
+    { name = "psutil", specifier = ">=5.9" },
+]
 
 [[package]]
 name = "mcp-pc-control"

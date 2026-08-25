@@ -291,6 +291,10 @@ mcp:
       command: .venv/Scripts/python.exe
       args: ["-m", "mcp_filesystem.server"]
       autostart: true
+    - name: network
+      command: .venv/Scripts/python.exe
+      args: ["-m", "mcp_network_scan.server"]
+      autostart: true
     # Phase 3+: filesystem, memory, home-assistant, network-scan, browser, coder, messaging
 
 api:
