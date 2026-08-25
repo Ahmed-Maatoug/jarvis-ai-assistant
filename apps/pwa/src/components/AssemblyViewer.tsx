@@ -281,7 +281,7 @@ export default function AssemblyViewer() {
     /* Same rooting as Workshop and Skills. It has to be positioned and above
        z-10: the background Scene is absolute, so a static sibling paints
        underneath it and the whole view is invisible. pt-20 clears the nav. */
-    <div className="pointer-events-auto absolute inset-0 z-20 flex flex-col gap-3 p-4 pt-20 text-[#dcf0f8]">
+    <div className="pointer-events-auto absolute inset-0 z-20 flex flex-col gap-3 p-4 pt-20 pb-28 text-[#dcf0f8]">
       <div className="hud-panel hud-clip flex flex-wrap items-center gap-3 p-3">
         <select
           className="rounded border border-[#163a46] bg-[#08181f] px-3 py-1.5 text-sm"

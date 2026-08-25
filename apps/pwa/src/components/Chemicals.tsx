@@ -238,7 +238,7 @@ export default function Chemicals() {
   const detail = shelf.find((c) => c.name === selected)
 
   return (
-    <div className="pointer-events-auto absolute inset-0 z-20 flex gap-3 p-4 pt-20 text-[#dcf0f8]">
+    <div className="pointer-events-auto absolute inset-0 z-20 flex gap-3 p-4 pt-20 pb-28 text-[#dcf0f8]">
       {/* ------------------------------------------------ what you own */}
       <aside className="hud-panel hud-clip flex w-64 shrink-0 flex-col gap-2 p-3">
         <div className="tracking-hud flex items-center justify-between text-[10px] text-[#5b7a86]">

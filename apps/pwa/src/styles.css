@@ -225,3 +225,14 @@ body[data-surface='tv'] .hide-on-tv {
     animation: none;
   }
 }
+
+
+/* The app root sets user-select:none so dragging the canvas never selects the
+   interface. Fields have to opt back in, or a textarea silently refuses a
+   paste and a search box cannot be corrected — it looks focused and is not. */
+input,
+textarea,
+[contenteditable="true"] {
+  user-select: text;
+  -webkit-user-select: text;
+}

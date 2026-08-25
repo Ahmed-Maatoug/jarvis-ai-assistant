@@ -117,7 +117,7 @@ export default function LabViewer() {
   const other = (data?.warnings ?? []).filter((w) => !w.startsWith('[DANGER]'))
 
   return (
-    <div className="pointer-events-auto absolute inset-0 z-20 flex flex-col gap-3 p-4 pt-20 text-[#dcf0f8]">
+    <div className="pointer-events-auto absolute inset-0 z-20 flex flex-col gap-3 p-4 pt-20 pb-28 text-[#dcf0f8]">
       <div className="hud-panel hud-clip flex flex-wrap items-center gap-3 p-3">
         <select
           className="border border-[#163a46] bg-[#08181f] px-3 py-1.5 text-sm"

@@ -131,7 +131,7 @@ export default function VideoStudio() {
   const active = jobs.filter((j) => RUNNING.includes(j.status))
 
   return (
-    <div className="pointer-events-auto absolute inset-0 z-20 flex gap-3 p-4 pt-20 text-[#dcf0f8]">
+    <div className="pointer-events-auto absolute inset-0 z-20 flex gap-3 p-4 pt-20 pb-28 text-[#dcf0f8]">
       {/* ------------------------------------------------ the script */}
       <section className="hud-panel hud-clip flex w-[38%] shrink-0 flex-col gap-2 p-3">
         <div className="tracking-hud flex items-center justify-between gap-2 text-[10px] text-[#5b7a86]">
