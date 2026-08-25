@@ -15,16 +15,17 @@ of a style.
 
 from __future__ import annotations
 
-import asyncio
-import math
 import shutil
 import subprocess
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .render import Camera, Prop, Scene as World, THEMES, frame
-from .rig import POSES, Pose, alive, blend, cycle, ease_in_out, solve, talking
+from PIL import Image
+
+from .direct import Production, direct, placement, pose_for
+from .render import Camera, Prop, Scene as World, frame
+from .rig import ease_in_out, solve
 from .script import Scene, Script
 
 OUT = Path("data/videos")
@@ -210,66 +211,61 @@ async def voice_scenes(script: Script, work: Path, cast: dict[str, str] | None,
     return out
 
 
-def _pose_at(staging: Staging, t: float, seconds: float, loudness: float) -> Pose:
-    """The figure's pose partway through a scene."""
-    if staging.pose == "walk":
-        pose = cycle(POSES["walk_a"], POSES["walk_b"], t * 3.2)
-    elif staging.pose == "run":
-        pose = cycle(POSES["run_a"], POSES["run_b"], t * 5.0)
-    else:
-        target = POSES.get(staging.pose, POSES["talk"])
-        # Ease into the gesture over the first beat, so it lands rather than
-        # appearing fully formed on the cut.
-        pose = blend(POSES["idle"], target, min(1.0, t / 0.55))
+def render_scene(sa: SceneAudio, sink, size: tuple[int, int], fps: int,
+                 production: Production, previous_frame=None):
+    """Draw one scene straight into the encoder.
 
-    pose = alive(pose, t, energy=1.0)
-    return talking(pose, t, loudness) if staging.pose in ("talk", "point", "think") else pose
+    Frames are written to ffmpeg's stdin rather than to disk: eighteen thousand
+    PNGs is four and a half gigabytes of temporary files for a ten-minute film,
+    and none of it is wanted once encoded.
 
+    Returns the last frame, so the next scene can dissolve out of it.
+    """
+    shots = direct(sa.scene, sa.seconds, production, stage)
+    speakers = [line.speaker for line in sa.scene.spoken] or ["Narrator"]
+    on_stage = production.cast(speakers)
 
-def render_scene(sa: SceneAudio, work: Path, size: tuple[int, int], fps: int,
-                 start_index: int, envelope=None) -> int:
-    """Draw every frame of one scene. Returns how many were written."""
-    beats = sa.scene.beats or ["a plain stage"]
-    per_beat = max(0.9, sa.seconds / len(beats))
+    elapsed = 0.0
+    last = previous_frame
 
-    stagings: list[Staging] = []
-    previous: Staging | None = None
-    for beat in beats:
-        previous = stage(beat, previous)
-        stagings.append(previous)
+    for shot in shots:
+        frames = max(1, int(shot.seconds * fps))
+        for i in range(frames):
+            local = i / fps
+            progress = min(1.0, local / max(0.1, shot.seconds))
+            t = elapsed + local
 
-    total = max(1, int(sa.seconds * fps))
-    on_screen = sa.scene.on_screen_text
+            # Only the speaker of this shot gestures; the rest listen.
+            for figure in on_stage:
+                figure.speaking = figure.name == shot.speaker
 
-    for i in range(total):
-        t = i / fps
-        which = min(len(stagings) - 1, int(t / per_beat))
-        staging = stagings[which]
-        local = t - which * per_beat
-        progress = min(1.0, local / per_beat)
+            loudness = 0.55
+            zoom = shot.zoom_from + (shot.zoom_to - shot.zoom_from) * ease_in_out(progress)
+            camera = Camera(x=shot.pan * t, zoom=zoom)
+            world = World(theme=shot.theme, props=shot.props)
 
-        loudness = envelope(t) if envelope else 0.55
-        pose = _pose_at(staging, local, per_beat, loudness)
+            figures = []
+            for figure in on_stage:
+                fx, fy, fscale = placement(shot, figure, progress)
+                pose = pose_for(shot, figure, local, loudness)
+                figures.append((solve(pose), fx, fy, fscale))
 
-        zoom = staging.zoom_from + (staging.zoom_to - staging.zoom_from) * ease_in_out(progress)
-        camera = Camera(x=staging.pan * t, zoom=zoom)
-        world = World(theme=staging.theme, props=staging.props)
+            img = frame(size, world, camera, t, figures=figures, words=sa.words)
 
-        # Walkers travel; everyone else holds centre with a slight drift.
-        if staging.pose in ("walk", "run"):
-            fx = 0.24 + 0.5 * ease_in_out(min(1.0, t / max(1.0, sa.seconds * 0.85)))
-        else:
-            fx = 0.5 + math.sin(t * 0.35) * 0.012
+            if shot.on_screen_text:
+                _stamp(img, shot.on_screen_text, local, shot.seconds)
 
-        img = frame(size, world, camera, t,
-                    figures=[(solve(pose), fx, 0.60, 2.05)],
-                    words=sa.words)
+            # Dissolve into the shot from whatever was on screen before it.
+            if shot.dissolve_in and last is not None and local < shot.dissolve_in:
+                k = local / shot.dissolve_in
+                img = Image.blend(last, img, ease_in_out(k))
 
-        if on_screen:
-            _stamp(img, on_screen, t, per_beat * len(stagings))
+            sink.write(img.tobytes())
+            last = img
 
-        img.save(work / f"f{start_index + i:06d}.png")
-    return total
+        elapsed += frames / fps
+
+    return last
 
 
 def _stamp(img, text: str, t: float, seconds: float) -> None:
@@ -298,18 +294,23 @@ def _stamp(img, text: str, t: float, seconds: float) -> None:
     d.text((x, y), text, font=font, fill=(shade, shade, shade))
 
 
-def encode(frames_dir: Path, audio: Path, out: Path, fps: int, crf: int = 18) -> Path:
+def _open_encoder(size: tuple[int, int], fps: int, audio: Path, out: Path, crf: int = 18):
+    """An ffmpeg process taking raw frames on stdin.
+
+    Piping avoids writing every frame to disk. It also means a failed render
+    leaves nothing behind to clean up.
+    """
     out.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(
+    return subprocess.Popen(
         ["ffmpeg", "-y", "-loglevel", "error",
-         "-framerate", str(fps), "-i", str(frames_dir / "f%06d.png"),
+         "-f", "rawvideo", "-pix_fmt", "rgb24",
+         "-s", f"{size[0]}x{size[1]}", "-r", str(fps), "-i", "pipe:0",
          "-i", str(audio),
          "-c:v", "libx264", "-preset", "medium", "-crf", str(crf),
          "-pix_fmt", "yuv420p", "-profile:v", "high",
          "-c:a", "aac", "-b:a", "192k", "-shortest", str(out)],
-        check=True,
+        stdin=subprocess.PIPE,
     )
-    return out
 
 
 async def produce(script: Script, name: str, size: tuple[int, int] = (1920, 1080),
@@ -321,12 +322,6 @@ async def produce(script: Script, name: str, size: tuple[int, int] = (1920, 1080
         if progress:
             progress("narrating")
         scenes = await voice_scenes(script, work, cast, transcriber)
-
-        if progress:
-            progress("rendering")
-        index = 0
-        for sa in scenes:
-            index += render_scene(sa, work, size, fps, index)
 
         listing = work / "all.txt"
         listing.write_text(
@@ -340,14 +335,35 @@ async def produce(script: Script, name: str, size: tuple[int, int] = (1920, 1080
         )
 
         if progress:
+            progress("rendering")
+
+        out = OUT / f"{name}.mp4"
+        encoder = _open_encoder(size, fps, track, out)
+
+        # One Production for the whole film: figures keep their position,
+        # facing and stance across every cut, which is what makes it read as
+        # one continuous piece rather than a reel of separate clips.
+        production = Production()
+        frames = 0
+        last = None
+        try:
+            for sa in scenes:
+                last = render_scene(sa, encoder.stdin, size, fps, production, last)
+                frames += max(1, int(sa.seconds * fps))
+        finally:
+            if encoder.stdin:
+                encoder.stdin.close()
+
+        if progress:
             progress("encoding")
-        out = encode(work, track, OUT / f"{name}.mp4", fps)
+        if encoder.wait() != 0:
+            raise RuntimeError("ffmpeg failed while encoding")
 
         return {
             "path": str(out),
             "scenes": len(scenes),
-            "frames": index,
-            "seconds": round(index / fps, 2),
+            "frames": frames,
+            "seconds": round(sum(sa.seconds for sa in scenes), 2),
             "size": f"{size[0]}x{size[1]}",
             "fps": fps,
             "bytes": out.stat().st_size,
