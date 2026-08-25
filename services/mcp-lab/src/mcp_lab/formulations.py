@@ -45,6 +45,25 @@ def safe_name(name: str) -> str:
     return (cleaned or "formulation")[:60]
 
 
+def unused_name(name: str) -> str:
+    """A name that is not already taken, by suffixing if it is.
+
+    Sending a project to the lab derives the formulation's name from the
+    project's, which silently overwrote an existing recipe of the same name —
+    a hand-written procedure was replaced by a generated one with no warning.
+    Nothing on the bench should be destroyed as a side effect of creating
+    something else.
+    """
+    base = safe_name(name)
+    if not (LAB / f"{base}.json").exists():
+        return base
+    for suffix in range(2, 100):
+        candidate = f"{base}-{suffix}"
+        if not (LAB / f"{candidate}.json").exists():
+            return candidate
+    return f"{base}-{int(datetime.now(timezone.utc).timestamp())}"
+
+
 @dataclass(slots=True)
 class Step:
     action: str

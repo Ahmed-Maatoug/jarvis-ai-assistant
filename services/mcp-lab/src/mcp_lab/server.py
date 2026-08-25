@@ -23,7 +23,7 @@ from mcp.types import TextContent, Tool
 from mcp_chemicals.hazards import check_mixture, classify
 from mcp_chemicals.store import ChemicalStore
 
-from .formulations import ACTIONS, Formulation, Step, colour_for, safe_name
+from .formulations import ACTIONS, Formulation, Step, colour_for, safe_name, unused_name
 from .reactions import predict
 
 app = Server("mcp-lab")
@@ -369,7 +369,7 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
             return [TextContent(type="text", text="That project has nothing on its canvas.")]
 
         form = Formulation(
-            name=safe_name(arguments.get("name") or project["name"]),
+            name=unused_name(arguments.get("name") or project["name"]),
             vessel=project.get("vessel", "beaker"),
             notes=f"From the chemistry bench: {project['name']}",
         )

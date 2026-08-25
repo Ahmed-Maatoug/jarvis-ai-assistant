@@ -370,3 +370,18 @@ def test_a_coloured_salt_in_water_reports_a_solution():
 
     outcome = predict([("copper(II) sulfate", 40, "g"), ("distilled water", 200, "ml")], [])
     assert outcome.succeeded and "solution" in outcome.product
+
+
+def test_sending_a_mix_twice_does_not_overwrite_the_first(tmp_path, monkeypatch):
+    # A hand-written procedure must not be destroyed as a side effect of
+    # generating a new one from a project of the same name.
+    from mcp_lab import formulations as F
+
+    monkeypatch.setattr(F, "LAB", tmp_path)
+    assert F.unused_name("web-fluid") == "web-fluid"
+
+    (tmp_path / "web-fluid.json").write_text("{}", encoding="utf-8")
+    assert F.unused_name("web-fluid") == "web-fluid-2"
+
+    (tmp_path / "web-fluid-2.json").write_text("{}", encoding="utf-8")
+    assert F.unused_name("web-fluid") == "web-fluid-3"

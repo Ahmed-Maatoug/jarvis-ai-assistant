@@ -163,7 +163,7 @@ async def formulate_mix(pid: str) -> dict[str, Any]:
     Same ordering the tool uses — solvent first, most reactive last — so a mix
     sent from the console and one sent by voice produce the same procedure.
     """
-    from mcp_lab.formulations import Formulation, Step, colour_for
+    from mcp_lab.formulations import Formulation, Step, colour_for, unused_name
     from mcp_lab.server import _ADD_ORDER
 
     project = _projects().get(pid)
@@ -173,7 +173,7 @@ async def formulate_mix(pid: str) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail="that project's canvas is empty")
 
     form = Formulation(
-        name=project["name"].replace(" ", "-").lower()[:60],
+        name=unused_name(project["name"].replace(" ", "-").lower()),
         vessel=project.get("vessel", "beaker"),
         notes=f"From the chemistry bench: {project['name']}",
     )
