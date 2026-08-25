@@ -16,6 +16,7 @@ from .api import assembly as assembly_api
 from .api import lab as lab_api
 from .api import skills as skills_api
 from .api import ui as ui_api
+from .api import video as video_api
 from .api import voice as voice_api
 from .api import workshop as workshop_api
 from .api import ws as ws_api
@@ -82,6 +83,7 @@ def build_app(env, cfg: JarvisConfig, safety: SafetyConfig) -> tuple[FastAPI, Or
     app.include_router(assembly_api.router)
     app.include_router(ui_api.router)
     app.include_router(lab_api.router)
+    app.include_router(video_api.router)
     skills_api.set_registry(registry)
 
     # Preconfigure STT from config so the first phone request doesn't pick defaults.

@@ -127,7 +127,7 @@ export function useJarvis() {
           // Jarvis asked to be looked at. Honouring this is what makes his
           // "it's on screen" statements true instead of guesses.
           const v = String(msg.view ?? '')
-          if (['console', 'workshop', 'assembly', 'chemicals', 'lab', 'skills'].includes(v)) {
+          if (['console', 'workshop', 'assembly', 'chemicals', 'lab', 'video', 'skills'].includes(v)) {
             useStore.getState().setView(v as never)
           }
           break

@@ -15,6 +15,7 @@ import TvView from './components/TvView'
 import AssemblyViewer, { isAssemblyTool } from './components/AssemblyViewer'
 import Chemicals from './components/Chemicals'
 import LabViewer from './components/LabViewer'
+import VideoStudio from './components/VideoStudio'
 import Workshop from './components/Workshop'
 import { useBuildWatch } from './hooks/useBuildWatch'
 import { useJarvis } from './hooks/useJarvis'
@@ -132,6 +133,8 @@ export default function App() {
             <Chemicals />
           ) : view === 'lab' ? (
             <LabViewer />
+          ) : view === 'video' ? (
+            <VideoStudio />
           ) : view === 'skills' ? (
             <Skills />
           ) : (

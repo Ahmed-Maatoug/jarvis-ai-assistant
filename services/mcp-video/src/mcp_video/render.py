@@ -88,6 +88,9 @@ class Scene:
     caption_safe: float = 0.84
 
 
+_GRADIENTS: dict[tuple[int, int, Colour, Colour], Image.Image] = {}
+
+
 def _vertical_gradient(size: tuple[int, int], top: Colour, bottom: Colour) -> Image.Image:
     """A gradient built one row at a time, then stretched.
 
@@ -95,6 +98,12 @@ def _vertical_gradient(size: tuple[int, int], top: Colour, bottom: Colour) -> Im
     calls; building a 1-pixel-wide strip and resizing is the same picture for a
     fraction of the cost, and it is done once per frame.
     """
+    # Cached: the sky never changes within a theme, and rebuilding it per
+    # frame was pure waste at eighteen thousand frames a film.
+    key = (size[0], size[1], top, bottom)
+    if (hit := _GRADIENTS.get(key)) is not None:
+        return hit
+
     w, h = size
     strip = Image.new("RGB", (1, h))
     px = strip.load()
@@ -105,7 +114,9 @@ def _vertical_gradient(size: tuple[int, int], top: Colour, bottom: Colour) -> Im
             int(top[1] + (bottom[1] - top[1]) * t),
             int(top[2] + (bottom[2] - top[2]) * t),
         )
-    return strip.resize(size, Image.BILINEAR)
+    gradient = strip.resize(size, Image.BILINEAR)
+    _GRADIENTS[key] = gradient
+    return gradient
 
 
 def _draw_prop(d: ImageDraw.ImageDraw, prop: Prop, x: float, ground: float,
@@ -291,8 +302,9 @@ def frame(size: tuple[int, int], scene: Scene, camera: Camera, t: float,
         draw_figure(img, skeleton, w * fx, h * fy, theme, unit * fscale)
 
     if glow and theme.accent != theme.ink:
-        # A soft bloom pass, so accent limbs and highlights carry.
-        blurred = img.filter(ImageFilter.GaussianBlur(radius=max(2, h // 260)))
+        # A soft bloom so accent limbs carry. BoxBlur is several times faster
+        # than Gaussian and indistinguishable once blended back at 18%.
+        blurred = img.filter(ImageFilter.BoxBlur(radius=max(2, h // 300)))
         img = Image.blend(img, blurred, 0.18)
 
     if words:
