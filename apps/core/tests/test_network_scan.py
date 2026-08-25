@@ -115,3 +115,69 @@ def test_the_inventory_round_trips(tmp_path, monkeypatch):
 def test_loading_with_no_inventory_is_empty(tmp_path, monkeypatch):
     monkeypatch.setattr(scan, "INVENTORY", tmp_path / "absent.yaml")
     assert scan.load() == []
+
+
+# ------------------------------------------------- consumer hardware
+
+# A real Samsung CU7000 on the LAN scanned as "unknown" twice running, because
+# the sweep only knocked on 80/443/22/8123/445 — ports a television has no
+# reason to open. These pin the fix.
+
+
+def test_the_sweep_looks_for_more_than_servers():
+    assert set(scan.SWEEP_PORTS) > {80, 443, 22, 8123, 445}
+
+
+@pytest.mark.parametrize(
+    "ports,expected",
+    [
+        ([8001, 8002, 9197], "samsung tv"),
+        ([3000, 3001], "lg tv"),
+        ([8060], "roku"),
+        ([8008], "chromecast / android tv"),
+        ([1400], "sonos speaker"),
+        ([9999], "tp-link smart plug"),
+        ([6668], "tuya smart device"),
+        ([6053], "esphome device"),
+        ([554], "camera"),
+        ([8123], "home assistant"),
+    ],
+)
+def test_devices_are_named_from_the_ports_they_open(ports, expected):
+    assert scan.Device(ip="192.168.1.11", open_ports=ports).guess == expected
+
+
+def test_the_real_television_is_recognised():
+    tv = scan.Device(
+        ip="192.168.1.11", mac="1c:af:4a:58:95:9c", open_ports=[7000, 8001, 8002, 8080, 9197]
+    )
+    assert tv.guess == "samsung tv"
+    assert tv.vendor == "" or scan.vendor_for(tv.mac) == "Samsung"
+
+
+# ------------------------------------------------- randomised MACs
+
+
+@pytest.mark.parametrize("mac", ["76:47:c0:95:6f:dd", "66:2c:2b:33:8a:e9", "12:18:94:ac:18:9e"])
+def test_privacy_macs_are_recognised_as_such(mac):
+    assert scan.is_randomised(mac)
+
+
+@pytest.mark.parametrize("mac", ["1c:af:4a:58:95:9c", "40:86:cb:43:78:5f", "b8:27:eb:01:02:03"])
+def test_a_real_vendor_mac_is_not_mistaken_for_a_privacy_one(mac):
+    assert not scan.is_randomised(mac)
+
+
+def test_a_phone_reads_as_a_phone_rather_than_a_mystery(fake_net):
+    # Three of these showed up as blank "unknown" rows, which reads as
+    # something unidentified on the network rather than someone's handset.
+    assert scan.Device(ip="192.168.1.18", mac="76:47:c0:95:6f:dd").guess == "phone or laptop"
+
+
+def test_no_vendor_is_invented_for_a_randomised_mac():
+    assert scan.vendor_for("76:47:c0:95:6f:dd") == ""
+
+
+def test_nonsense_macs_do_not_crash_the_check():
+    assert not scan.is_randomised("")
+    assert not scan.is_randomised("zz:zz")

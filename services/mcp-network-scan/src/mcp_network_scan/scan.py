@@ -40,7 +40,37 @@ PORT_MEANING: dict[int, str] = {
     8443: "web (tls alt)",
     9100: "printer",
     32400: "plex",
+    # Consumer hardware rarely listens on the ports above. A TV, a smart plug
+    # and a camera all answered ARP but showed nothing on the original list,
+    # so they scanned as "unknown" and looked like they were not there.
+    631: "printer (ipp)",
+    1400: "sonos",
+    3000: "lg webos tv",
+    3001: "lg webos tv (tls)",
+    5555: "adb (android tv)",
+    6053: "esphome device",
+    6668: "tuya / smart life device",
+    7000: "airplay",
+    8001: "samsung tv",
+    8002: "samsung tv (tls)",
+    8008: "chromecast / android tv",
+    8060: "roku",
+    8554: "rtsp camera (alt)",
+    9197: "samsung tv (dial)",
+    9999: "tp-link kasa",
+    20060: "sony bravia",
+    49152: "upnp",
+    55443: "yeelight",
 }
+
+# What a discovery sweep knocks on. The original five (80/443/22/8123/445)
+# describe servers, not houses — they missed a television sitting in plain
+# sight. These are the ports that distinguish one kind of device from another.
+SWEEP_PORTS: list[int] = [
+    80, 443, 22, 445, 8123, 8080,
+    8001, 8008, 8060, 3000, 1400, 7000,
+    9999, 6668, 6053, 554, 9100,
+]
 
 # Enough OUI prefixes to name the things people actually have. A full IEEE
 # registry is megabytes and needs updating; this covers the common cases and
@@ -72,6 +102,16 @@ OUI: dict[str, str] = {
     "00:0c:29": "VMware (virtual)",
     "00:50:56": "VMware (virtual)",
     "00:15:5d": "Hyper-V (virtual)",
+    "1c:af:4a": "Samsung",
+    "8c:79:f5": "Samsung",
+    "d0:59:e4": "Samsung",
+    "00:1d:ba": "Sony",
+    "cc:b8:a8": "LG Electronics",
+    "b4:e6:2a": "LG Electronics",
+    "b0:a7:37": "Roku",
+    "d8:31:34": "Roku",
+    "5c:aa:fd": "Sonos",
+    "78:28:ca": "Sonos",
 }
 
 
@@ -98,8 +138,30 @@ class Device:
             return "camera"
         if 1883 in self.open_ports:
             return "mqtt broker"
+        if {8001, 8002, 9197} & set(self.open_ports):
+            return "samsung tv"
+        if {3000, 3001} & set(self.open_ports):
+            return "lg tv"
+        if 8060 in self.open_ports:
+            return "roku"
+        if {8008, 8009, 5555} & set(self.open_ports):
+            return "chromecast / android tv"
+        if 1400 in self.open_ports:
+            return "sonos speaker"
+        if 9999 in self.open_ports:
+            return "tp-link smart plug"
+        if 6668 in self.open_ports:
+            return "tuya smart device"
+        if 6053 in self.open_ports:
+            return "esphome device"
         if 3389 in self.open_ports or 445 in self.open_ports:
             return "windows machine"
+        if 7000 in self.open_ports:
+            return "airplay device"
+        # A randomised MAC is a privacy feature phones and laptops use. Smart
+        # home hardware does not bother, so this is a reliable tell.
+        if is_randomised(self.mac):
+            return "phone or laptop"
         if self.vendor and "Espressif" in self.vendor:
             return "smart plug or DIY device"
         if self.vendor and "Hue" in self.vendor:
@@ -109,7 +171,22 @@ class Device:
         return "unknown"
 
 
+def is_randomised(mac: str) -> bool:
+    """Whether a MAC is a locally administered (privacy) address.
+
+    Bit 1 of the first octet marks it. Phones rotate these per network, which
+    is why they never match a vendor and should not be reported as unknown
+    mystery hardware.
+    """
+    try:
+        return bool(int(mac.split(":")[0], 16) & 0b10)
+    except (ValueError, IndexError):
+        return False
+
+
 def vendor_for(mac: str) -> str:
+    if is_randomised(mac):
+        return ""
     return OUI.get(mac.lower()[:8].replace("-", ":"), "")
 
 
@@ -220,7 +297,7 @@ async def sweep(network: ipaddress.IPv4Network, ports: list[int] | None = None,
     therefore administrator rights, while a connection attempt does not — and a
     refused connection proves a host is there just as well as a reply does.
     """
-    ports = ports or [80, 443, 22, 8123, 445]
+    ports = ports or SWEEP_PORTS
     gate = asyncio.Semaphore(concurrency)
     results: dict[str, list[int]] = {}
 
