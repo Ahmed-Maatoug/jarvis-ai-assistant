@@ -215,7 +215,7 @@ async def render(payload: dict = Body(...)) -> dict[str, Any]:
         "name": name,
         "scenes": len(parsed.scenes),
         "estimated_seconds": round(parsed.estimated_seconds(), 1),
-        "render_estimate_minutes": round(parsed.estimated_seconds() * 1.6 / 60, 1),
+        "render_estimate_minutes": round(parsed.estimated_seconds() * 3.7 / 60, 1),
     }
 
 

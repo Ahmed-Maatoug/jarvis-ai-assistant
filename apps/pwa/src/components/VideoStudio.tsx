@@ -195,7 +195,7 @@ export default function VideoStudio() {
           {active.length > 0 ? 'A render is already running' : 'Render video'}
           {check && active.length === 0 && (
             <span className="ml-2 font-mono text-[10px] text-[#5b7a86]">
-              ~{Math.max(1, Math.round(check.estimated_seconds * 1.6 / 60))} min
+              ~{Math.max(1, Math.round(check.estimated_seconds * 3.7 / 60))} min
             </span>
           )}
         </button>

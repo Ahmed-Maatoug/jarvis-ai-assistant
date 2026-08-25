@@ -1,6 +1,7 @@
 """mcp-video — paste a script, get a film.
 
-Rendering a ten-minute video takes roughly twenty-five minutes, so `make_video`
+Rendering runs near 3.7x real time -- measured on a forty-scene film, not on a
+bare-scene benchmark -- so a ten-minute video takes over half an hour. `make_video`
 starts a job and returns immediately rather than holding an MCP call open until
 it times out. Progress is polled, the same shape mcp-coder uses for the same
 reason.
@@ -112,8 +113,8 @@ async def list_tools() -> list[Tool]:
                 "[Visuals: a figure walks across a dark plain -> the camera pulls back. "
                 "Exact visible text: THE AURORA.]. Bracketed direction is never spoken, "
                 "and each speaker gets their own voice.\n\n"
-                "Rendering runs about two and a half times real time, so poll "
-                "video_status rather than waiting."
+                "Rendering runs near 3.7x real time, so a five-minute film takes "
+                "about twenty minutes. Poll video_status rather than waiting."
             ),
             inputSchema={
                 "type": "object",
@@ -182,7 +183,7 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
         est = script.estimated_seconds()
         lines = [
             f"{len(script.scenes)} scenes, {script.word_count} words",
-            f"Estimated runtime: {est/60:.1f} min  (render roughly {est*2.5/60:.0f} min)",
+            f"Estimated runtime: {est/60:.1f} min  (render roughly {est*3.7/60:.0f} min)",
             "",
             "Cast:",
         ]
@@ -225,7 +226,7 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
                 text=(
                     f"Rendering {job_name}: {len(script.scenes)} scenes, "
                     f"~{est/60:.1f} min of film at {size[0]}x{size[1]}/{fps}.\n"
-                    f"Expect roughly {est*2.5/60:.0f} minutes. Poll video_status."
+                    f"Expect roughly {est*3.7/60:.0f} minutes. Poll video_status."
                 ),
             )
         ]

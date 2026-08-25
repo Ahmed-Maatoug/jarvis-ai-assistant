@@ -15,6 +15,7 @@ of a style.
 
 from __future__ import annotations
 
+import asyncio
 import shutil
 import subprocess
 import tempfile
@@ -412,7 +413,13 @@ async def produce(script: Script, name: str, size: tuple[int, int] = (1920, 1080
         last = None
         try:
             for sa in scenes:
-                last = render_scene(sa, encoder.stdin, size, fps, production, last)
+                # Rendering is heavy synchronous CPU work. Run on the event
+                # loop it stalls everything core is doing — voice, the console,
+                # every other tool — for the whole render. A sixteen-minute
+                # freeze is not a background job.
+                last = await asyncio.to_thread(
+                    render_scene, sa, encoder.stdin, size, fps, production, last
+                )
                 frames += max(1, int(sa.seconds * fps))
         finally:
             if encoder.stdin:
