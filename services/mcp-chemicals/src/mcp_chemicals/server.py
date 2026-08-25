@@ -20,12 +20,14 @@ from mcp.server.stdio import stdio_server
 from mcp.types import TextContent, Tool
 
 from .hazards import ALL_CLASSES, check_mixture, classify, storage_advice
+from .projects import ChemProjectStore
 from .store import ChemicalStore
 
 app = Server("mcp-chemicals")
 DB = os.environ.get("JARVIS_CHEMICALS_DB", "data/chemicals.db")
 
 _store: ChemicalStore | None = None
+_projects: ChemProjectStore | None = None
 
 
 def store() -> ChemicalStore:
@@ -33,6 +35,15 @@ def store() -> ChemicalStore:
     if _store is None:
         _store = ChemicalStore(DB)
     return _store
+
+
+def projects() -> ChemProjectStore:
+    global _projects
+    if _projects is None:
+        _projects = ChemProjectStore(
+            os.environ.get("JARVIS_CHEM_PROJECTS_DB", "data/chem-projects.db")
+        )
+    return _projects
 
 
 @app.list_tools()
@@ -120,6 +131,77 @@ async def list_tools() -> list[Tool]:
             },
         ),
         Tool(
+            name="new_mix",
+            description=(
+                "Start a chemistry project - a working canvas of measured liquids.\n\n"
+                "This is the bench before the procedure: put what a mix needs side by "
+                "side and look at it. It becomes an ordered formulation with steps only "
+                "when you send it to the lab."
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string"},
+                    "vessel": {"type": "string", "enum": ["beaker", "flask", "cylinder", "round"]},
+                },
+                "required": ["name"],
+            },
+        ),
+        Tool(
+            name="list_mixes",
+            description="Every chemistry project, newest first.",
+            inputSchema={"type": "object", "properties": {}},
+        ),
+        Tool(
+            name="open_mix",
+            description="Switch to a project by name or id, so later additions land in it.",
+            inputSchema={
+                "type": "object",
+                "properties": {"mix": {"type": "string"}},
+                "required": ["mix"],
+            },
+        ),
+        Tool(
+            name="add_to_mix",
+            description=(
+                "Put a measured liquid on the open project's canvas.\n\n"
+                "Tops up the amount if it is already there. The project is re-checked "
+                "for incompatibilities after every addition, so a bad pairing surfaces "
+                "while you are still planning it."
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "chemical": {"type": "string"},
+                    "amount": {"type": "number"},
+                    "unit": {"type": "string"},
+                },
+                "required": ["chemical", "amount"],
+            },
+        ),
+        Tool(
+            name="remove_from_mix",
+            description="Take a liquid off the canvas.",
+            inputSchema={
+                "type": "object",
+                "properties": {"chemical": {"type": "string"}},
+                "required": ["chemical"],
+            },
+        ),
+        Tool(
+            name="show_mix",
+            description=(
+                "The open project: what is on the canvas, whether the shelf can cover "
+                "it, and any safety warnings."
+            ),
+            inputSchema={"type": "object", "properties": {}},
+        ),
+        Tool(
+            name="clear_mix",
+            description="Empty the open project's canvas.",
+            inputSchema={"type": "object", "properties": {}},
+        ),
+        Tool(
             name="chemical_history",
             description="Recent movements of one substance: what was added or used, and when.",
             inputSchema={
@@ -129,6 +211,16 @@ async def list_tools() -> list[Tool]:
             },
         ),
     ]
+
+
+async def _show_chemicals() -> None:
+    """Bring the chemistry bench to the front. Never fatal if no console is up."""
+    try:
+        from jarvis_shared.console import navigate
+
+        await navigate("chemicals")
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def _line(item: dict) -> str:
@@ -222,6 +314,82 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
                 text=f"Hazard classes:\n{classes}\n\n" + "\n".join(warnings),
             )
         ]
+
+    if name == "new_mix":
+        project = await asyncio.to_thread(
+            projects().create, arguments["name"], arguments.get("vessel", "beaker")
+        )
+        await _show_chemicals()
+        return [TextContent(type="text", text=f"Started {project['name']} on the chemistry bench.")]
+
+    if name == "list_mixes":
+        rows = await asyncio.to_thread(projects().list)
+        if not rows:
+            return [TextContent(type="text", text="No chemistry projects yet.")]
+        body = "\n".join(f"  {r['name']} ({r['vessel']}): {r['count']} liquids" for r in rows)
+        return [TextContent(type="text", text=body)]
+
+    if name == "open_mix":
+        wanted = str(arguments["mix"]).strip().lower()
+        rows = await asyncio.to_thread(projects().list)
+        match = next((r for r in rows if r["id"] == wanted or r["name"].lower() == wanted), None)
+        if not match:
+            return [TextContent(type="text", text=f"No project called {arguments['mix']}.")]
+        projects().set_current(match["id"])
+        await _show_chemicals()
+        return [TextContent(type="text", text=f"Opened {match['name']}.")]
+
+    if name == "add_to_mix":
+        chemical = arguments["chemical"]
+        row = await asyncio.to_thread(s.get, chemical)
+        project = await asyncio.to_thread(
+            projects().add_liquid,
+            chemical,
+            float(arguments["amount"]),
+            arguments.get("unit") or (row["unit"] if row else "ml"),
+            row["hazard"] if row else "",
+        )
+        warnings = await asyncio.to_thread(projects().warnings)
+        await _show_chemicals()
+        text = f"{project['name']} now has {len(project['liquids'])} liquid(s)."
+        if warnings:
+            text += "\n\nSAFETY:\n" + "\n".join(f"  {w}" for w in warnings)
+        return [TextContent(type="text", text=text)]
+
+    if name == "remove_from_mix":
+        message = await asyncio.to_thread(projects().remove_liquid, arguments["chemical"])
+        await _show_chemicals()
+        return [TextContent(type="text", text=message)]
+
+    if name == "clear_mix":
+        return [TextContent(type="text", text=await asyncio.to_thread(projects().clear))]
+
+    if name == "show_mix":
+        project = await asyncio.to_thread(projects().current)
+        await _show_chemicals()
+        if not project["liquids"]:
+            return [TextContent(type="text", text=f"{project['name']} is empty.")]
+
+        lines = [f"{project['name']} ({project['vessel']})"]
+        needed = []
+        for entry in project["liquids"]:
+            lines.append(
+                f"  {entry['name']}: {entry['amount']:g} {entry['unit']} [{entry['hazard']}]"
+            )
+            needed.append((entry["name"], float(entry["amount"])))
+
+        ok, short = await asyncio.to_thread(s.have, needed)
+        if not ok:
+            lines.append("")
+            lines.append("Short on stock:")
+            lines.extend(f"  {x}" for x in short)
+
+        warnings = await asyncio.to_thread(projects().warnings)
+        if warnings:
+            lines.append("")
+            lines.append("SAFETY:")
+            lines.extend(f"  {w}" for w in warnings)
+        return [TextContent(type="text", text="\n".join(lines))]
 
     if name == "chemical_history":
         rows = await asyncio.to_thread(s.movements, arguments["name"])

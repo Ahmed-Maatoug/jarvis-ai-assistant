@@ -73,7 +73,6 @@ def test_the_rules_are_symmetric():
         (H.OXIDISER, H.BASE),        # chloramine
         (H.OXIDISER, H.ACID),        # chlorine
         (H.OXIDISER, H.FLAMMABLE),   # ignition
-        (H.ACID, H.TOXIC),           # hydrogen cyanide
         (H.WATER_REACTIVE, H.INERT), # alkali metal in water
         (H.PEROXIDE, H.FLAMMABLE),   # shock-sensitive
     ],
@@ -88,6 +87,28 @@ def test_acid_and_base_is_caution_not_danger():
     # generating a war gas, and crying danger at everything trains people to
     # ignore the word.
     assert H.check_pair(H.ACID, H.BASE).severity == "caution"
+
+
+def test_acid_on_a_cyanide_salt_is_danger():
+    # Substance-level, not class-level: it is the cyanide that matters.
+    warnings = H.check_mixture(
+        [("potassium cyanide", H.TOXIC), ("hydrochloric acid", H.ACID)]
+    )
+    assert any(w.startswith("[DANGER]") and "cyanide" in w for w in warnings)
+
+
+def test_acid_on_a_sulfide_is_danger():
+    warnings = H.check_mixture([("sodium sulfide", H.TOXIC), ("sulfuric acid", H.ACID)])
+    assert any(w.startswith("[DANGER]") for w in warnings)
+
+
+def test_acid_with_an_ordinary_toxic_salt_is_not_flagged():
+    # Copper sulfate with hydrochloric acid evolves nothing dangerous. Flagging
+    # it as lethal because both are "toxic + acid" is how a warning system
+    # teaches people to stop reading it.
+    assert H.check_mixture(
+        [("copper(II) sulfate", H.TOXIC), ("hydrochloric acid", H.ACID)]
+    ) == []
 
 
 def test_unknowns_never_produce_a_pair_warning():
@@ -199,3 +220,96 @@ def test_have_passes_when_stock_is_sufficient(shelf):
 def test_search_finds_by_formula(shelf):
     shelf.add("hydrogen peroxide", 100, "ml", formula="H2O2")
     assert [c["name"] for c in shelf.find("H2O2")] == ["hydrogen peroxide"]
+
+
+# ---------------------------------------------------------------- bench projects
+
+
+@pytest.fixture
+def bench(tmp_path):
+    from mcp_chemicals.projects import ChemProjectStore
+
+    return ChemProjectStore(tmp_path / "chem-projects.db")
+
+
+def test_a_new_project_becomes_the_open_one(bench):
+    bench.create("first")
+    project = bench.create("second")
+    assert bench.current()["id"] == project["id"]
+
+
+def test_first_run_creates_a_project_rather_than_failing(bench):
+    # The canvas must always have somewhere to put things.
+    assert bench.current()["name"] == "Untitled mix"
+
+
+def test_liquids_land_on_the_canvas_with_positions(bench):
+    bench.create("mix")
+    project = bench.add_liquid("distilled water", 200, "ml")
+    entry = project["liquids"][0]
+    assert entry["name"] == "distilled water"
+    assert "x" in entry and "y" in entry
+
+
+def test_adding_the_same_liquid_tops_it_up_rather_than_duplicating(bench):
+    bench.create("mix")
+    bench.add_liquid("ethanol", 100, "ml")
+    project = bench.add_liquid("ethanol", 50, "ml")
+    assert len(project["liquids"]) == 1
+    assert project["liquids"][0]["amount"] == 150
+
+
+def test_hazard_is_classified_when_not_given(bench):
+    bench.create("mix")
+    project = bench.add_liquid("sodium hypochlorite", 100, "ml")
+    assert project["liquids"][0]["hazard"] == H.OXIDISER
+
+
+def test_dragged_positions_survive_a_save(bench):
+    bench.create("mix")
+    project = bench.add_liquid("water", 100, "ml")
+    moved = [{**project["liquids"][0], "x": 412, "y": 88}]
+    bench.save(project["id"], liquids=moved)
+    assert bench.get(project["id"])["liquids"][0]["x"] == 412
+
+
+def test_removing_a_liquid(bench):
+    bench.create("mix")
+    bench.add_liquid("acetone", 50, "ml")
+    assert "removed" in bench.remove_liquid("acetone")
+    assert bench.current()["liquids"] == []
+
+
+def test_removing_something_absent_says_so(bench):
+    bench.create("mix")
+    assert "not on the canvas" in bench.remove_liquid("unobtainium")
+
+
+def test_the_canvas_is_checked_for_incompatibilities(bench):
+    # The bench is where things are first put side by side, so it is where a
+    # bad pairing should first be called out.
+    bench.create("bad")
+    bench.add_liquid("sodium hypochlorite", 100, "ml")
+    bench.add_liquid("ammonia", 100, "ml")
+    assert any(w.startswith("[DANGER]") for w in bench.warnings())
+
+
+def test_a_safe_canvas_is_silent(bench):
+    bench.create("fine")
+    bench.add_liquid("distilled water", 100, "ml")
+    bench.add_liquid("PVA glue", 100, "ml")
+    assert bench.warnings() == []
+
+
+def test_duplicating_copies_the_canvas(bench):
+    bench.create("original")
+    bench.add_liquid("borax", 10, "g")
+    clone = bench.duplicate(bench.current()["id"], "copy")
+    assert clone["name"] == "copy"
+    assert len(clone["liquids"]) == 1
+
+
+def test_deleting_a_project(bench):
+    project = bench.create("doomed")
+    assert bench.delete(project["id"]) == "deleted"
+    assert bench.get(project["id"]) is None

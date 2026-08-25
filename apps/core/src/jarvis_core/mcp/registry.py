@@ -70,6 +70,16 @@ _TOOL_META: dict[str, dict[str, object]] = {
     "list_formulations": {"risk": "low", "requires_confirmation": False},
     "delete_formulation": {"risk": "medium", "requires_confirmation": True},
     "make_formulation": {"risk": "medium", "requires_confirmation": True},
+    # Bench projects are planning only - nothing is consumed until the lab
+    # runs the formulation they become.
+    "new_mix": {"risk": "low", "requires_confirmation": False},
+    "list_mixes": {"risk": "low", "requires_confirmation": False},
+    "open_mix": {"risk": "low", "requires_confirmation": False},
+    "add_to_mix": {"risk": "low", "requires_confirmation": False},
+    "remove_from_mix": {"risk": "low", "requires_confirmation": False},
+    "show_mix": {"risk": "low", "requires_confirmation": False},
+    "clear_mix": {"risk": "low", "requires_confirmation": False},
+    "formulate_from_mix": {"risk": "low", "requires_confirmation": False},
 }
 
 

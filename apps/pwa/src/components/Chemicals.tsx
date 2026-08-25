@@ -1,113 +1,238 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CATEGORIES, REAGENTS, hazardColour, liquidColour } from '../reagents'
 import { useStore } from '../store'
 
-/* The shelf.
+/* The chemistry bench.
 
-   Left: a catalogue to stock from, so the inventory isn't an empty box that
-   has to be typed into on day one. Middle: what you actually own. Right: what
-   the selected substance is and what it must not stand next to.
+   The workshop, for liquids. Left is what you own and what you could own;
+   the middle is the mix you are working out; the right is what it needs and
+   what it must not become.
 
-   Same arrangement as the workshop, for the same reason — you are always
-   either adding to stock or reading it, and those want to be side by side. */
+   Placement on the canvas is deliberately free-form, exactly as in the
+   workshop: this is a thinking surface for deciding what a mix takes, and
+   snapping or ordering would add friction to the one thing it is for. Order
+   arrives later, when the lab turns the canvas into a procedure — solvent
+   first, most reactive last.
+
+   The incompatibility check runs here as well as in the lab, because this is
+   where things first get put side by side, and that is the moment to say so. */
 
 interface Chemical {
   id: number
   name: string
   formula?: string | null
-  cas?: string | null
   quantity: number
   unit: string
   concentration?: string | null
   hazard: string
   location?: string | null
-  notes?: string | null
   storage_advice?: string
 }
 
+interface Placed {
+  name: string
+  amount: number
+  unit: string
+  hazard: string
+  x: number
+  y: number
+}
+
+interface Mix {
+  id: string
+  name: string
+  vessel: string
+  liquids: Placed[]
+  warnings: string[]
+}
+
+const DRAG_TYPE = 'text/jarvis-chemical'
+
 export function isChemicalTool(tool?: string): boolean {
-  return !!tool && (tool.includes('add_chemical') || tool.includes('use_chemical')
-    || tool.includes('remove_chemical') || tool.includes('make_formulation'))
+  return !!tool && [
+    'add_chemical', 'use_chemical', 'remove_chemical', 'make_formulation',
+    'new_mix', 'add_to_mix', 'remove_from_mix', 'clear_mix', 'open_mix',
+  ].some((n) => tool.includes(n))
 }
 
 export default function Chemicals() {
-  const [items, setItems] = useState<Chemical[]>([])
+  const [shelf, setShelf] = useState<Chemical[]>([])
+  const [mix, setMix] = useState<Mix | null>(null)
+  const [mixes, setMixes] = useState<{ id: string; name: string; count: number }[]>([])
   const [query, setQuery] = useState('')
-  const [selected, setSelected] = useState<Chemical | null>(null)
   const [category, setCategory] = useState<string>(CATEGORIES[0])
-  const [busy, setBusy] = useState<string | null>(null)
+  const [selected, setSelected] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
+  const canvas = useRef<HTMLDivElement>(null)
   const activity = useStore((s) => s.activity)
 
-  const refresh = () =>
-    fetch('/api/lab/chemicals')
-      .then((r) => r.json())
-      .then(setItems)
-      .catch(() => undefined)
+  // ------------------------------------------------------------- loading
 
-  useEffect(() => { void refresh() }, [])
+  const refreshShelf = useCallback(
+    () => fetch('/api/lab/chemicals').then((r) => r.json()).then(setShelf).catch(() => undefined),
+    [],
+  )
+  const refreshMix = useCallback(
+    () => fetch('/api/lab/mixes/current').then((r) => r.json()).then(setMix).catch(() => undefined),
+    [],
+  )
+  const refreshMixes = useCallback(
+    () => fetch('/api/lab/mixes').then((r) => r.json()).then(setMixes).catch(() => undefined),
+    [],
+  )
 
-  // Stock changes whenever Jarvis adds or consumes something, so follow along
-  // rather than making you reload to see your own shelf.
+  useEffect(() => {
+    void refreshShelf(); void refreshMix(); void refreshMixes()
+  }, [refreshShelf, refreshMix, refreshMixes])
+
+  // Follow Jarvis: he can stock the shelf or fill the canvas by voice.
   useEffect(() => {
     const ev = [...activity].reverse().find((a) => isChemicalTool(a.tool))
-    if (ev && ev.kind === 'tool_result') void refresh()
-  }, [activity])
+    if (ev && ev.kind === 'tool_result') {
+      void refreshShelf(); void refreshMix(); void refreshMixes()
+    }
+  }, [activity, refreshShelf, refreshMix, refreshMixes])
+
+  // ------------------------------------------------------------- mutations
+
+  const save = useCallback(async (liquids: Placed[], name?: string, vessel?: string) => {
+    if (!mix) return
+    setMix({ ...mix, liquids, ...(name ? { name } : {}), ...(vessel ? { vessel } : {}) })
+    const res = await fetch(`/api/lab/mixes/${mix.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ liquids, name, vessel }),
+    }).catch(() => null)
+    if (res?.ok) setMix(await res.json())
+  }, [mix])
 
   const stock = async (name: string, quantity: number) => {
     const preset = REAGENTS.find((r) => r.name === name)
-    setBusy(name)
-    setNote(null)
-    try {
-      const res = await fetch('/api/lab/chemicals', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name,
-          quantity,
-          unit: preset?.unit ?? 'ml',
-          formula: preset?.formula ?? '',
-          concentration: preset?.concentration ?? '',
-          hazard: preset?.hazard ?? '',
-        }),
-      })
-      if (!res.ok) throw new Error(await res.text())
-      await refresh()
-      setNote(`Added ${quantity} ${preset?.unit ?? 'ml'} of ${name}`)
-    } catch {
-      setNote(`Could not add ${name}`)
-    } finally {
-      setBusy(null)
-    }
+    await fetch('/api/lab/chemicals', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name, quantity,
+        unit: preset?.unit ?? 'ml',
+        formula: preset?.formula ?? '',
+        concentration: preset?.concentration ?? '',
+        hazard: preset?.hazard ?? '',
+      }),
+    }).catch(() => null)
+    setNote(`Stocked ${quantity} ${preset?.unit ?? 'ml'} of ${name}`)
+    void refreshShelf()
   }
+
+  const place = (name: string, x: number, y: number) => {
+    if (!mix) return
+    const owned = shelf.find((c) => c.name.toLowerCase() === name.toLowerCase())
+    const preset = REAGENTS.find((r) => r.name.toLowerCase() === name.toLowerCase())
+    const existing = mix.liquids.find((l) => l.name.toLowerCase() === name.toLowerCase())
+    if (existing) {
+      void save(mix.liquids.map((l) => (l === existing ? { ...l, x, y } : l)))
+      return
+    }
+    void save([...mix.liquids, {
+      name: owned?.name ?? name,
+      amount: 100,
+      unit: owned?.unit ?? preset?.unit ?? 'ml',
+      hazard: owned?.hazard ?? preset?.hazard ?? 'unknown',
+      x, y,
+    }])
+  }
+
+  const newMix = async () => {
+    const name = window.prompt('Name this mix', 'Untitled mix')
+    if (!name) return
+    const res = await fetch('/api/lab/mixes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    }).catch(() => null)
+    if (res?.ok) { await refreshMixes(); await refreshMix() }
+  }
+
+  const rename = async () => {
+    if (!mix) return
+    const name = window.prompt('Rename this mix', mix.name)
+    if (name) { await save(mix.liquids, name); void refreshMixes() }
+  }
+
+  const openMix = async (id: string) => {
+    const res = await fetch(`/api/lab/mixes/${id}/open`, { method: 'POST' }).catch(() => null)
+    if (res?.ok) setMix(await res.json())
+  }
+
+  // ------------------------------------------------------------- derived
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase()
-    if (!q) return items
-    return items.filter((c) =>
-      [c.name, c.formula, c.cas, c.hazard, c.location]
-        .filter(Boolean)
-        .some((v) => String(v).toLowerCase().includes(q)),
-    )
-  }, [items, query])
+    if (!q) return shelf
+    return shelf.filter((c) =>
+      [c.name, c.formula, c.hazard, c.location].filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(q)))
+  }, [shelf, query])
 
-  const byHazard = useMemo(() => {
-    const counts: Record<string, number> = {}
-    for (const c of items) counts[c.hazard] = (counts[c.hazard] ?? 0) + 1
-    return Object.entries(counts).sort((a, b) => b[1] - a[1])
-  }, [items])
+  const shortfall = useMemo(() => {
+    if (!mix) return []
+    return mix.liquids.flatMap((l) => {
+      const owned = shelf.find((c) => c.name.toLowerCase() === l.name.toLowerCase())
+      if (!owned) return [`${l.name}: none on the shelf (need ${l.amount})`]
+      if (owned.quantity < l.amount) {
+        return [`${l.name}: have ${owned.quantity} ${owned.unit}, need ${l.amount}`]
+      }
+      return []
+    })
+  }, [mix, shelf])
 
-  const owned = useMemo(() => new Set(items.map((c) => c.name.toLowerCase())), [items])
-  const catalogue = REAGENTS.filter((r) => r.category === category)
+  const danger = (mix?.warnings ?? []).filter((w) => w.startsWith('[DANGER]'))
+  const other = (mix?.warnings ?? []).filter((w) => !w.startsWith('[DANGER]'))
+  const detail = shelf.find((c) => c.name === selected)
 
   return (
     <div className="pointer-events-auto absolute inset-0 z-20 flex gap-3 p-4 pt-20 text-[#dcf0f8]">
-      {/* --------------------------------------------------- catalogue */}
+      {/* ------------------------------------------------ what you own */}
       <aside className="hud-panel hud-clip flex w-64 shrink-0 flex-col gap-2 p-3">
-        <div className="font-mono text-[0.66rem] uppercase tracking-[0.16em] text-[#5b7a86]">
-          Add to shelf
+        <div className="tracking-hud flex items-center justify-between text-[10px] text-[#5b7a86]">
+          <span>SHELF</span><span>{shelf.length}</span>
         </div>
 
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search..."
+          className="min-h-8 border border-[#163a46] bg-[#08181f] px-2 text-[12px] outline-none placeholder:text-[#5b7a86] focus:border-[#00d9ff]/60"
+        />
+
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <ul className="flex flex-col gap-1">
+            {shown.map((c) => (
+              <li key={c.id}>
+                <div
+                  draggable
+                  onDragStart={(e) => e.dataTransfer.setData(DRAG_TYPE, c.name)}
+                  onClick={() => setSelected(c.name)}
+                  title={`Drag ${c.name} onto the canvas`}
+                  className="flex cursor-grab items-center gap-2 border border-[#163a46] px-2 py-1.5 text-xs transition hover:border-[#00d9ff]/60 hover:bg-[#0c222b] active:cursor-grabbing"
+                >
+                  <span className="h-4 w-4 shrink-0 border border-white/20"
+                        style={{ background: liquidColour(c.name, c.hazard) }} />
+                  <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                  <span className="shrink-0 font-mono text-[10px] text-[#5b7a86]">
+                    {c.quantity}{c.unit}
+                  </span>
+                </div>
+              </li>
+            ))}
+            {shown.length === 0 && (
+              <li className="px-1 py-2 text-[11px] text-[#5b7a86]">
+                Nothing on the shelf. Stock some below.
+              </li>
+            )}
+          </ul>
+        </div>
+
+        <div className="tracking-hud pt-1 text-[10px] text-[#5b7a86]">CATALOGUE</div>
         <select
           className="border border-[#163a46] bg-[#08181f] px-2 py-1 text-xs"
           value={category}
@@ -115,198 +240,223 @@ export default function Chemicals() {
         >
           {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
-
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="max-h-40 overflow-y-auto">
           <ul className="flex flex-col gap-1">
-            {catalogue.map((r) => (
+            {REAGENTS.filter((r) => r.category === category).map((r) => (
               <li key={r.name}>
                 <button
-                  disabled={busy === r.name}
                   onClick={() => stock(r.name, r.unit === 'g' ? 100 : 500)}
-                  title={`Add 500 ${r.unit} of ${r.name}`}
-                  className="flex w-full items-center gap-2 border border-[#163a46] px-2 py-1.5 text-left text-xs transition hover:border-[#00d9ff]/60 hover:bg-[#0c222b] disabled:opacity-40"
+                  className="flex w-full items-center gap-2 border border-[#163a46] px-2 py-1 text-left text-[11px] transition hover:border-[#6be0ad]/60 hover:bg-[#0c222b]"
                 >
-                  <span
-                    className="h-4 w-4 shrink-0 rounded-sm border border-white/20"
-                    style={{ background: r.colour }}
-                  />
-                  <span className="min-w-0 flex-1 truncate">
-                    {r.name}
-                    {r.concentration && (
-                      <span className="ml-1 text-[#5b7a86]">{r.concentration}</span>
-                    )}
-                  </span>
-                  <span
-                    className="shrink-0 font-mono text-[9px] uppercase"
-                    style={{ color: hazardColour(r.hazard) }}
-                  >
-                    {owned.has(r.name.toLowerCase()) ? '+' : r.unit}
-                  </span>
+                  <span className="h-3 w-3 shrink-0 border border-white/20"
+                        style={{ background: r.colour }} />
+                  <span className="min-w-0 flex-1 truncate">{r.name}</span>
+                  <span className="shrink-0 text-[#5b7a86]">+</span>
                 </button>
               </li>
             ))}
           </ul>
         </div>
-
-        {note && <div className="text-[11px] text-[#6be0ad]">{note}</div>}
-        <p className="text-[10px] leading-snug text-[#5b7a86]">
-          Adds 500 ml (or 100 g). Say &ldquo;add 2 litres of ethanol&rdquo; for an exact amount.
-        </p>
+        {note && <div className="text-[10px] text-[#6be0ad]">{note}</div>}
       </aside>
 
-      {/* --------------------------------------------------- the shelf */}
-      <section className="hud-panel hud-clip flex min-w-0 flex-1 flex-col gap-3 p-3">
-        <div className="flex items-center gap-3">
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search by name, formula, CAS or hazard..."
-            className="min-h-9 flex-1 border border-[#163a46] bg-[#08181f] px-2 text-[13px] outline-none placeholder:text-[#5b7a86] focus:border-[#00d9ff]/60"
-          />
-          <span className="font-mono text-xs text-[#5b7a86]">
-            {shown.length} of {items.length}
+      {/* ------------------------------------------------ the mix */}
+      <section className="hud-panel hud-clip flex min-w-0 flex-1 flex-col gap-2 p-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            className="border border-[#163a46] bg-[#08181f] px-2 py-1 text-sm"
+            value={mix?.id ?? ''}
+            onChange={(e) => openMix(e.target.value)}
+          >
+            {mixes.length === 0 && <option value="">no mixes</option>}
+            {mixes.map((m) => (
+              <option key={m.id} value={m.id}>{m.name} ({m.count})</option>
+            ))}
+          </select>
+          <button onClick={newMix}
+                  className="border border-[#00d9ff] px-2 py-1 text-xs text-[#00d9ff]">
+            New mix
+          </button>
+          <button onClick={rename} disabled={!mix}
+                  className="border border-[#163a46] px-2 py-1 text-xs disabled:opacity-40">
+            Rename
+          </button>
+          <button
+            onClick={() => mix && save([])}
+            disabled={!mix?.liquids.length}
+            className="border border-[#163a46] px-2 py-1 text-xs disabled:opacity-40"
+          >
+            Clear
+          </button>
+          <span className="ml-auto font-mono text-[11px] text-[#5b7a86]">
+            drag from the shelf onto the canvas
           </span>
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          {byHazard.map(([hazard, count]) => (
-            <span
-              key={hazard}
-              className="flex items-center gap-1.5 border border-[#163a46] px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.12em]"
-              style={{ color: hazardColour(hazard) }}
-            >
-              <span className="inline-block h-2 w-2" style={{ background: hazardColour(hazard) }} />
-              {hazard} {count}
-            </span>
-          ))}
-        </div>
+        {danger.length > 0 && (
+          <div className="border-l-2 border-[#ff4d6a] bg-[#1a0d13] px-2 py-1.5 text-xs text-[#ff4d6a]">
+            {danger.map((w, i) => <div key={i}>{w}</div>)}
+          </div>
+        )}
 
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          {shown.length === 0 ? (
-            <p className="p-4 text-sm text-[#5b7a86]">
-              The shelf is empty. Add something from the catalogue, or tell Jarvis what you have.
-            </p>
-          ) : (
-            <ul className="flex flex-col">
-              {shown.map((c) => (
-                <li
-                  key={c.id}
-                  onClick={() => setSelected(c)}
-                  className={
-                    'flex cursor-pointer items-center gap-3 border-b border-[#163a46]/60 px-2 py-2 transition-colors hover:bg-[#0c222b] ' +
-                    (selected?.id === c.id ? 'bg-[#0c222b]' : '')
-                  }
-                >
-                  {/* The liquid's real colour, then its hazard class. */}
-                  <span
-                    className="h-5 w-5 shrink-0 rounded-sm border border-white/15"
-                    style={{ background: liquidColour(c.name, c.hazard) }}
-                  />
-                  <span
-                    className="h-6 w-1 shrink-0"
-                    style={{ background: hazardColour(c.hazard) }}
-                    title={c.hazard}
-                  />
-                  <span className="min-w-0 flex-1 truncate text-sm">
-                    {c.name}
-                    {c.concentration && (
-                      <span className="ml-2 text-[#5b7a86]">{c.concentration}</span>
-                    )}
-                  </span>
-                  {c.formula && (
-                    <span className="hidden font-mono text-xs text-[#5b7a86] sm:inline">
-                      {c.formula}
-                    </span>
-                  )}
-                  <span className="w-24 shrink-0 text-right font-mono text-sm tabular-nums">
-                    {c.quantity.toLocaleString()} {c.unit}
-                  </span>
-                </li>
-              ))}
-            </ul>
+        <div
+          ref={canvas}
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault()
+            const name = e.dataTransfer.getData(DRAG_TYPE)
+            if (!name || !canvas.current) return
+            const box = canvas.current.getBoundingClientRect()
+            place(name, e.clientX - box.left - 55, e.clientY - box.top - 40)
+          }}
+          className="relative min-h-0 flex-1 overflow-hidden border border-dashed border-[#163a46]/70 bg-[#00060a]/40"
+        >
+          {(!mix || mix.liquids.length === 0) && (
+            <div className="absolute inset-0 grid place-items-center text-sm text-[#5b7a86]">
+              Drag liquids here, or ask Jarvis to fill it.
+            </div>
           )}
+
+          {mix?.liquids.map((l) => (
+            <PlacedLiquid
+              key={l.name}
+              liquid={l}
+              onMove={(x, y) =>
+                save(mix.liquids.map((o) => (o.name === l.name ? { ...o, x, y } : o)))
+              }
+              onAmount={(amount) =>
+                save(mix.liquids.map((o) => (o.name === l.name ? { ...o, amount } : o)))
+              }
+              onRemove={() => save(mix.liquids.filter((o) => o.name !== l.name))}
+            />
+          ))}
         </div>
       </section>
 
-      {/* --------------------------------------------------- detail */}
-      <aside className="hud-panel hud-clip w-72 shrink-0 overflow-y-auto p-3">
-        <h3 className="mb-2 font-mono text-[0.66rem] uppercase tracking-[0.16em] text-[#5b7a86]">
-          {selected ? 'Substance' : 'Shelf'}
-        </h3>
+      {/* ------------------------------------------------ what it needs */}
+      <aside className="hud-panel hud-clip flex w-72 shrink-0 flex-col gap-3 overflow-y-auto p-3">
+        <div className="tracking-hud text-[10px] text-[#5b7a86]">
+          {detail ? 'SUBSTANCE' : 'MIX'}
+        </div>
 
-        {!selected ? (
-          <p className="text-sm text-[#86a9b6]">
-            Select a substance for its hazard class and storage advice.
-          </p>
-        ) : (
-          <div className="flex flex-col gap-3 text-sm">
-            <div className="flex items-center gap-3">
-              <span
-                className="h-10 w-10 shrink-0 rounded-sm border border-white/20"
-                style={{ background: liquidColour(selected.name, selected.hazard) }}
-              />
+        {detail ? (
+          <div className="flex flex-col gap-2 text-sm">
+            <div className="flex items-center gap-2">
+              <span className="h-8 w-8 shrink-0 border border-white/20"
+                    style={{ background: liquidColour(detail.name, detail.hazard) }} />
               <div className="min-w-0">
-                <div className="truncate text-base">{selected.name}</div>
-                <div
-                  className="font-mono text-xs"
-                  style={{ color: hazardColour(selected.hazard) }}
-                >
-                  {selected.hazard}
+                <div className="truncate">{detail.name}</div>
+                <div className="font-mono text-[11px]" style={{ color: hazardColour(detail.hazard) }}>
+                  {detail.hazard}
                 </div>
               </div>
             </div>
-
-            <dl className="flex flex-col gap-1 text-xs text-[#86a9b6]">
-              <div className="flex justify-between gap-2">
-                <dt>In stock</dt>
-                <dd className="font-mono text-[#dcf0f8]">
-                  {selected.quantity.toLocaleString()} {selected.unit}
-                </dd>
-              </div>
-              {selected.concentration && (
-                <div className="flex justify-between gap-2">
-                  <dt>Concentration</dt><dd className="font-mono">{selected.concentration}</dd>
-                </div>
-              )}
-              {selected.formula && (
-                <div className="flex justify-between gap-2">
-                  <dt>Formula</dt><dd className="font-mono">{selected.formula}</dd>
-                </div>
-              )}
-              {selected.cas && (
-                <div className="flex justify-between gap-2">
-                  <dt>CAS</dt><dd className="font-mono">{selected.cas}</dd>
-                </div>
-              )}
-              {selected.location && (
-                <div className="flex justify-between gap-2">
-                  <dt>Location</dt><dd>{selected.location}</dd>
-                </div>
-              )}
-            </dl>
-
-            <div className="flex gap-2">
-              <button
-                onClick={() => stock(selected.name, selected.unit === 'g' ? 100 : 500)}
-                className="flex-1 border border-[#163a46] px-2 py-1 text-xs transition hover:border-[#00d9ff]/60"
-              >
-                Restock
-              </button>
+            <div className="font-mono text-xs text-[#86a9b6]">
+              {detail.quantity} {detail.unit}{detail.concentration ? ` · ${detail.concentration}` : ''}
             </div>
+            {detail.storage_advice && (
+              <div className="border-l-2 px-2 py-1 text-[11px] text-[#86a9b6]"
+                   style={{ borderColor: hazardColour(detail.hazard) }}>
+                {detail.storage_advice}
+              </div>
+            )}
+            <button onClick={() => setSelected(null)}
+                    className="border border-[#163a46] px-2 py-1 text-xs">
+              Back to mix
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className="text-sm">{mix?.name ?? '—'}</div>
+            <ul className="flex flex-col gap-1 text-xs">
+              {(mix?.liquids ?? []).map((l) => (
+                <li key={l.name} className="flex items-center gap-2">
+                  <span className="h-3 w-3 shrink-0"
+                        style={{ background: liquidColour(l.name, l.hazard) }} />
+                  <span className="min-w-0 flex-1 truncate">{l.name}</span>
+                  <span className="font-mono text-[#86a9b6]">{l.amount}{l.unit}</span>
+                </li>
+              ))}
+              {!mix?.liquids.length && <li className="text-[#5b7a86]">Empty.</li>}
+            </ul>
 
-            {selected.storage_advice && (
-              <div
-                className="border-l-2 px-2 py-1.5 text-xs"
-                style={{ borderColor: hazardColour(selected.hazard), color: '#86a9b6' }}
-              >
-                {selected.storage_advice}
+            {shortfall.length > 0 && (
+              <div className="border-l-2 border-[#ffb340] bg-[#0c222b] px-2 py-1.5 text-[11px] text-[#ffb340]">
+                {shortfall.map((s, i) => <div key={i}>{s}</div>)}
+              </div>
+            )}
+            {other.length > 0 && (
+              <div className="border-l-2 border-[#ff9a4c] bg-[#0c222b] px-2 py-1.5 text-[11px] text-[#ff9a4c]">
+                {other.map((w, i) => <div key={i}>{w}</div>)}
               </div>
             )}
 
-            {selected.notes && <p className="text-xs text-[#5b7a86]">{selected.notes}</p>}
-          </div>
+            <p className="mt-auto text-[11px] leading-snug text-[#5b7a86]">
+              Say <span className="text-[#86a9b6]">&ldquo;send this mix to the lab&rdquo;</span> to
+              turn the canvas into an ordered procedure — solvent first, most reactive last —
+              and watch it run on the bench.
+            </p>
+          </>
         )}
       </aside>
+    </div>
+  )
+}
+
+/** One liquid on the canvas: drag to move, edit its amount, remove it. */
+function PlacedLiquid({ liquid, onMove, onAmount, onRemove }: {
+  liquid: Placed
+  onMove: (x: number, y: number) => void
+  onAmount: (amount: number) => void
+  onRemove: () => void
+}) {
+  const [pos, setPos] = useState({ x: liquid.x, y: liquid.y })
+  const dragging = useRef<{ dx: number; dy: number } | null>(null)
+
+  useEffect(() => setPos({ x: liquid.x, y: liquid.y }), [liquid.x, liquid.y])
+
+  return (
+    <div
+      style={{ left: pos.x, top: pos.y, borderColor: hazardColour(liquid.hazard) }}
+      className="absolute w-28 cursor-grab select-none border bg-[#08181f]/90 p-2 active:cursor-grabbing"
+      onPointerDown={(e) => {
+        const box = (e.currentTarget.parentElement as HTMLElement).getBoundingClientRect()
+        dragging.current = { dx: e.clientX - box.left - pos.x, dy: e.clientY - box.top - pos.y }
+        e.currentTarget.setPointerCapture(e.pointerId)
+      }}
+      onPointerMove={(e) => {
+        if (!dragging.current) return
+        const box = (e.currentTarget.parentElement as HTMLElement).getBoundingClientRect()
+        setPos({
+          x: Math.max(0, e.clientX - box.left - dragging.current.dx),
+          y: Math.max(0, e.clientY - box.top - dragging.current.dy),
+        })
+      }}
+      onPointerUp={() => {
+        if (dragging.current) { dragging.current = null; onMove(pos.x, pos.y) }
+      }}
+    >
+      <div className="mb-1 h-8 w-full border border-white/10"
+           style={{ background: liquidColour(liquid.name, liquid.hazard) }} />
+      <div className="truncate text-[11px]" title={liquid.name}>{liquid.name}</div>
+      <div className="mt-1 flex items-center gap-1">
+        <input
+          type="number"
+          value={liquid.amount}
+          onPointerDown={(e) => e.stopPropagation()}
+          onChange={(e) => onAmount(Number(e.target.value) || 0)}
+          className="min-w-0 flex-1 border border-[#163a46] bg-[#00060a] px-1 text-[11px] outline-none"
+        />
+        <span className="text-[10px] text-[#5b7a86]">{liquid.unit}</span>
+        <button
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={onRemove}
+          className="px-1 text-[11px] text-[#ff4d6a]"
+          title="Remove"
+        >
+          ×
+        </button>
+      </div>
     </div>
   )
 }

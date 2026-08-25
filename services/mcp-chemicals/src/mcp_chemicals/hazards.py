@@ -122,11 +122,6 @@ _RULES: dict[frozenset[str], Incompatibility] = {
         "oxidisers can liberate toxic gas from cyanide and sulfide salts",
         "Do not combine.",
     ),
-    frozenset({ACID, TOXIC}): Incompatibility(
-        "danger",
-        "acid on a cyanide or sulfide salt evolves hydrogen cyanide or hydrogen sulfide",
-        "Do not combine under any circumstances.",
-    ),
     frozenset({ACID, BASE}): Incompatibility(
         "caution",
         "neutralisation is strongly exothermic and can boil and spit",
@@ -153,6 +148,36 @@ _RULES: dict[frozenset[str], Incompatibility] = {
         "Only in dilute solution, with cooling.",
     ),
 }
+
+
+# Some hazards belong to a compound, not a class. Classing every toxic
+# substance as "evolves HCN with acid" flagged copper sulfate and hydrochloric
+# acid as lethal, which it is not — and a false danger is how you teach someone
+# to stop reading the warnings.
+_GAS_FORMERS = ("cyanide", "sulfide", "sulphide")
+
+
+def _is_gas_former(name: str) -> bool:
+    lowered = name.lower()
+    return any(salt in lowered for salt in _GAS_FORMERS)
+
+
+def specific_warnings(items: list[tuple[str, str]]) -> list[str]:
+    """Pairings that depend on the actual substance, not its class."""
+    out: list[str] = []
+    for index, (name, hazard) in enumerate(items):
+        for other_name, other_hazard in items[index + 1:]:
+            acid_on_salt = (
+                (hazard == ACID and _is_gas_former(other_name))
+                or (other_hazard == ACID and _is_gas_former(name))
+            )
+            if acid_on_salt:
+                out.append(
+                    f"[DANGER] {name} + {other_name}: acid on a cyanide or sulfide salt "
+                    "evolves hydrogen cyanide or hydrogen sulfide. Do not combine under "
+                    "any circumstances."
+                )
+    return out
 
 
 def classify(name: str) -> str:
@@ -189,6 +214,8 @@ def check_mixture(items: list[tuple[str, str]]) -> list[str]:
                     f"[{problem.severity.upper()}] {name} + {other_name}: "
                     f"{problem.what}. {problem.advice}"
                 )
+
+    warnings.extend(specific_warnings(items))
 
     if seen_unknown:
         warnings.append(

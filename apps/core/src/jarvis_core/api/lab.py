@@ -88,6 +88,77 @@ async def remove_chemical(name: str) -> dict[str, Any]:
     return {"ok": True}
 
 
+# ---------------------------------------------------------------- projects
+
+
+def _projects():
+    from mcp_chemicals.projects import ChemProjectStore
+
+    return ChemProjectStore("data/chem-projects.db")
+
+
+@router.get("/mixes")
+async def list_mixes() -> list[dict[str, Any]]:
+    try:
+        return _projects().list()
+    except Exception as exc:  # noqa: BLE001
+        log.warning("lab.mixes_failed", error=str(exc)[:200])
+        return []
+
+
+@router.post("/mixes")
+async def create_mix(payload: dict = Body(...)) -> dict[str, Any]:
+    store = _projects()
+    created = store.create(
+        payload.get("name") or "Untitled mix", payload.get("vessel") or "beaker"
+    )
+    return store.get(created["id"]) or created
+
+
+@router.get("/mixes/current")
+async def current_mix() -> dict[str, Any]:
+    """The open project, with its safety warnings alongside."""
+    try:
+        store = _projects()
+        project = store.current()
+        project["warnings"] = store.warnings(project["id"])
+        return project
+    except Exception as exc:  # noqa: BLE001
+        log.warning("lab.current_mix_failed", error=str(exc)[:200])
+        return {"id": "", "name": "Untitled mix", "liquids": [], "warnings": []}
+
+
+@router.put("/mixes/{pid}")
+async def save_mix(pid: str, payload: dict = Body(...)) -> dict[str, Any]:
+    """Persist a rename, a vessel change, or dragged positions."""
+    store = _projects()
+    result = store.save(pid, payload.get("name"), payload.get("liquids"), payload.get("vessel"))
+    if result != "saved":
+        raise HTTPException(status_code=404, detail=result)
+    project = store.get(pid) or {}
+    project["warnings"] = store.warnings(pid)
+    return project
+
+
+@router.post("/mixes/{pid}/open")
+async def open_mix(pid: str) -> dict[str, Any]:
+    store = _projects()
+    if not store.get(pid):
+        raise HTTPException(status_code=404, detail="no such project")
+    store.set_current(pid)
+    project = store.current()
+    project["warnings"] = store.warnings(project["id"])
+    return project
+
+
+@router.delete("/mixes/{pid}")
+async def delete_mix(pid: str) -> dict[str, str]:
+    return {"result": _projects().delete(pid)}
+
+
+# ---------------------------------------------------------------- formulations
+
+
 @router.get("/formulations")
 async def formulations() -> list[dict[str, Any]]:
     """Every recipe on the bench, newest first."""

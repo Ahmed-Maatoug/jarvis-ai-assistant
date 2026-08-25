@@ -28,6 +28,22 @@ from .formulations import ACTIONS, Formulation, Step, colour_for, safe_name
 app = Server("mcp-lab")
 DB = os.environ.get("JARVIS_CHEMICALS_DB", "data/chemicals.db")
 
+# Order to build a mixture in. Solvent first, then things that merely react,
+# then the aggressive ones last — adding an oxidiser to a large volume of
+# solvent is a very different event from adding solvent to neat oxidiser.
+_ADD_ORDER = {
+    "inert": 0,
+    "base": 2,
+    "acid": 2,
+    "toxic": 3,
+    "corrosive": 3,
+    "peroxide": 4,
+    "oxidiser": 4,
+    "water_reactive": 5,
+    "flammable": 1,
+    "unknown": 3,
+}
+
 _store: ChemicalStore | None = None
 
 
@@ -125,6 +141,25 @@ async def list_tools() -> list[Tool]:
                 "type": "object",
                 "properties": {"name": {"type": "string"}},
                 "required": ["name"],
+            },
+        ),
+        Tool(
+            name="formulate_from_mix",
+            description=(
+                "Turn a chemistry project into a runnable formulation.\n\n"
+                "The project is a canvas - what a mix needs, side by side, in no "
+                "particular order. This gives it an order: solvents go in first and "
+                "the most reactive last, which is the safe direction, and a stir is "
+                "inserted after each addition. Adjust the steps afterwards if the "
+                "chemistry wants something different.\n\n"
+                "The project is left untouched, so it can be sent again after edits."
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "mix": {"type": "string", "description": "Project name or id. Defaults to the open one."},
+                    "name": {"type": "string", "description": "Name for the formulation."},
+                },
             },
         ),
         Tool(
@@ -270,6 +305,58 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
                 text=f"Made {form.name}. Deducted from the shelf:\n" + "\n".join(used) + tail,
             )
         ]
+
+    if name == "formulate_from_mix":
+        from mcp_chemicals.projects import ChemProjectStore
+
+        bench = ChemProjectStore(
+            os.environ.get("JARVIS_CHEM_PROJECTS_DB", "data/chem-projects.db")
+        )
+        wanted = str(arguments.get("mix", "")).strip().lower()
+        if wanted:
+            rows = await asyncio.to_thread(bench.list)
+            match = next(
+                (r for r in rows if r["id"] == wanted or r["name"].lower() == wanted), None
+            )
+            if not match:
+                return [TextContent(type="text", text=f"No project called {arguments['mix']}.")]
+            project = await asyncio.to_thread(bench.get, match["id"])
+        else:
+            project = await asyncio.to_thread(bench.current)
+
+        if not project or not project["liquids"]:
+            return [TextContent(type="text", text="That project has nothing on its canvas.")]
+
+        form = Formulation(
+            name=safe_name(arguments.get("name") or project["name"]),
+            vessel=project.get("vessel", "beaker"),
+            notes=f"From the chemistry bench: {project['name']}",
+        )
+
+        # Solvent first, most reactive last. That is the safe direction to build
+        # a mixture in, and it is the ordering a canvas cannot express.
+        for entry in sorted(project["liquids"], key=lambda e: _ADD_ORDER.get(e.get("hazard", ""), 5)):
+            hazard = entry.get("hazard") or _hazard_of(entry["name"])
+            form.steps.append(
+                Step(
+                    action="pour",
+                    chemical=entry["name"],
+                    amount=float(entry.get("amount", 0)),
+                    unit=entry.get("unit", "ml"),
+                    hazard=hazard,
+                    colour=colour_for(hazard),
+                )
+            )
+            form.steps.append(Step(action="stir", seconds=20, note="until uniform"))
+
+        _rescan(form)
+        await asyncio.to_thread(form.save)
+        await navigate("lab")
+
+        text = f"Made {form.name} from {project['name']}: {len(form.steps)} steps."
+        if form.warnings:
+            text += "\n\nSAFETY:\n" + "\n".join(f"  {w}" for w in form.warnings)
+        return [TextContent(type="text", text=text)]
 
     if name == "delete_formulation":
         form = Formulation.load(arguments["name"])

@@ -1,0 +1,71 @@
+{
+  "name": "blue-etchant",
+  "vessel": "beaker",
+  "notes": "From the chemistry bench: blue-etchant",
+  "steps": [
+    {
+      "action": "pour",
+      "chemical": "distilled water",
+      "amount": 250.0,
+      "unit": "ml",
+      "seconds": 0.0,
+      "note": "",
+      "hazard": "inert",
+      "colour": "#8fb6c4"
+    },
+    {
+      "action": "stir",
+      "chemical": "",
+      "amount": 0.0,
+      "unit": "ml",
+      "seconds": 20,
+      "note": "until uniform",
+      "hazard": "unknown",
+      "colour": "#5b7a86"
+    },
+    {
+      "action": "pour",
+      "chemical": "hydrochloric acid",
+      "amount": 20.0,
+      "unit": "ml",
+      "seconds": 0.0,
+      "note": "",
+      "hazard": "acid",
+      "colour": "#e6d973"
+    },
+    {
+      "action": "stir",
+      "chemical": "",
+      "amount": 0.0,
+      "unit": "ml",
+      "seconds": 20,
+      "note": "until uniform",
+      "hazard": "unknown",
+      "colour": "#5b7a86"
+    },
+    {
+      "action": "pour",
+      "chemical": "copper(II) sulfate",
+      "amount": 30.0,
+      "unit": "ml",
+      "seconds": 0.0,
+      "note": "",
+      "hazard": "toxic",
+      "colour": "#a69ef2"
+    },
+    {
+      "action": "stir",
+      "chemical": "",
+      "amount": 0.0,
+      "unit": "ml",
+      "seconds": 20,
+      "note": "until uniform",
+      "hazard": "unknown",
+      "colour": "#5b7a86"
+    }
+  ],
+  "warnings": [
+    "[DANGER] hydrochloric acid + copper(II) sulfate: acid on a cyanide or sulfide salt evolves hydrogen cyanide or hydrogen sulfide. Do not combine under any circumstances."
+  ],
+  "updated_at": "2026-08-25T00:20:33.121152+00:00"
+}
