@@ -27,7 +27,7 @@ log = jlog.get(__name__)
 router = APIRouter(prefix="/api/ui")
 
 # Keep in step with the console's own view switcher.
-VIEWS = ("console", "workshop", "assembly", "chemicals", "lab", "skills")
+VIEWS = ("console", "workshop", "assembly", "chemicals", "lab", "video", "skills")
 
 def _is_loopback(host: str) -> bool:
     """Whether an address is this machine.

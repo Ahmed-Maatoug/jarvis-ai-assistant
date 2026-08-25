@@ -1067,6 +1067,7 @@ version = "0.1.0"
 source = { editable = "services/mcp-video" }
 dependencies = [
     { name = "edge-tts" },
+    { name = "jarvis-shared" },
     { name = "mcp" },
     { name = "numpy" },
     { name = "pillow" },
@@ -1075,6 +1076,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "edge-tts", specifier = ">=7.0" },
+    { name = "jarvis-shared", editable = "packages/shared-py" },
     { name = "mcp", specifier = ">=1.2.0" },
     { name = "numpy", specifier = ">=1.26" },
     { name = "pillow", specifier = ">=10.0" },

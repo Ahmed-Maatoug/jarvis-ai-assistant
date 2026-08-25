@@ -283,6 +283,10 @@ mcp:
       command: .venv/Scripts/python.exe
       args: ["-m", "mcp_lab.server"]
       autostart: true
+    - name: video
+      command: .venv/Scripts/python.exe
+      args: ["-m", "mcp_video.server"]
+      autostart: true
     # Phase 3+: filesystem, memory, home-assistant, network-scan, browser, coder, messaging
 
 api:

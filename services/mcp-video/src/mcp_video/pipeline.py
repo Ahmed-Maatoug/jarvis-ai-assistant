@@ -262,7 +262,7 @@ def render_scene(sa: SceneAudio, work: Path, size: tuple[int, int], fps: int,
             fx = 0.5 + math.sin(t * 0.35) * 0.012
 
         img = frame(size, world, camera, t,
-                    figures=[(solve(pose), fx, 0.615, 1.25)],
+                    figures=[(solve(pose), fx, 0.60, 2.05)],
                     words=sa.words)
 
         if on_screen:

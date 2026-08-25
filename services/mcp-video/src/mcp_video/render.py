@@ -150,12 +150,29 @@ def draw_world(img: Image.Image, scene: Scene, camera: Camera, t: float) -> None
     unit = h / 1080.0 * camera.zoom
 
     # Parallax: further layers move less, which is the whole illusion of depth.
-    for depth, spacing, colour in ((2.6, 340, theme.far), (1.7, 220, theme.near)):
-        offset = (camera.x / depth) % spacing
-        for k in range(-1, int(w / spacing) + 3):
-            x = k * spacing - offset
-            hh = (40 if depth > 2 else 70) * unit
-            d.rectangle([x, ground - hh, x + spacing * 0.42, ground], fill=colour)
+    #
+    # Drawn as rolling terrain rather than blocks. The first version stamped
+    # rectangles, which gave depth but read as a crude cityscape in every
+    # scene — wrong for a polar plain or a desert. A silhouette built from a
+    # couple of out-of-phase sines costs the same and reads as landscape,
+    # and the seed makes each layer's shape stable across frames so it
+    # scrolls rather than boils.
+    for depth, amp, period, colour in (
+        (2.8, 46, 620, theme.far),
+        (1.8, 78, 430, theme.near),
+    ):
+        offset = camera.x / depth
+        points = [(0.0, float(h))]
+        step = 14
+        for px in range(0, w + step, step):
+            phase = (px + offset) / period
+            y = ground - (
+                amp * unit * (0.55 + 0.45 * math.sin(phase * 2.0 * math.pi))
+                + amp * 0.35 * unit * math.sin(phase * 5.3 * math.pi + depth)
+            )
+            points.append((float(px), y))
+        points.append((float(w), float(h)))
+        d.polygon(points, fill=colour)
 
     for prop in sorted(scene.props, key=lambda p: -p.depth):
         _draw_prop(d, prop, prop.x - camera.x / prop.depth, ground, theme, unit)

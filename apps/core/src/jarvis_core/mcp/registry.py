@@ -82,6 +82,12 @@ _TOOL_META: dict[str, dict[str, object]] = {
     "formulate_from_mix": {"risk": "low", "requires_confirmation": False},
     # Prediction only - reads a formulation and describes what it would do.
     "test_formulation": {"risk": "low", "requires_confirmation": False},
+    # Rendering only writes into data/videos and costs time, not risk.
+    "check_script": {"risk": "low", "requires_confirmation": False},
+    "make_video": {"risk": "low", "requires_confirmation": False},
+    "video_status": {"risk": "low", "requires_confirmation": False},
+    "list_videos": {"risk": "low", "requires_confirmation": False},
+    "list_voices": {"risk": "low", "requires_confirmation": False},
 }
 
 
