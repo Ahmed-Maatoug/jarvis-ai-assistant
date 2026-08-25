@@ -190,7 +190,8 @@ def draw_world(img: Image.Image, scene: Scene, camera: Camera, t: float) -> None
 
 
 def draw_figure(img: Image.Image, skeleton: Skeleton, cx: float, cy: float,
-                theme: Theme, unit: float, accent_arm: bool = True) -> None:
+                theme: Theme, unit: float, accent_arm: bool = True,
+                facing: int = 1) -> None:
     """Draw a solved skeleton at a screen position.
 
     Joints get a dot as well as a line so limbs read as connected rather than
@@ -201,7 +202,9 @@ def draw_figure(img: Image.Image, skeleton: Skeleton, cx: float, cy: float,
     lw = max(3, int(7 * unit))
 
     def P(p: tuple[float, float]) -> tuple[float, float]:
-        return (cx + p[0] * unit, cy + p[1] * unit)
+        # Facing was tracked but never drawn, so a figure walking left still
+        # faced right. Mirroring about its own centre costs one sign.
+        return (cx + p[0] * unit * facing, cy + p[1] * unit)
 
     s = skeleton
     d.line([P(s.hip), P(s.neck)], fill=theme.ink, width=lw)
@@ -298,8 +301,10 @@ def frame(size: tuple[int, int], scene: Scene, camera: Camera, t: float,
     draw_world(img, scene, camera, t)
 
     unit = h / 1080.0 * camera.zoom
-    for skeleton, fx, fy, fscale in figures:
-        draw_figure(img, skeleton, w * fx, h * fy, theme, unit * fscale)
+    for entry in figures:
+        skeleton, fx, fy, fscale = entry[:4]
+        facing = entry[4] if len(entry) > 4 else 1
+        draw_figure(img, skeleton, w * fx, h * fy, theme, unit * fscale, facing=facing)
 
     if glow and theme.accent != theme.ink:
         # A soft bloom so accent limbs carry. BoxBlur is several times faster

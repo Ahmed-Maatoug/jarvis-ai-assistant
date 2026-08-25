@@ -164,16 +164,63 @@ def _word_times(wav: Path, model) -> list[tuple[str, float, float]]:
     return [(w.word.strip(), w.start, w.end) for s in segments for w in (s.words or [])]
 
 
+def envelope_of(audio: Path, fps: int) -> list[float]:
+    """Per-frame loudness of a narration track, 0..1.
+
+    The rig has always documented gesture as following the voice; it was being
+    handed a constant, so a figure gestured identically through speech and
+    silence. This closes that gap: RMS per frame, softened so a plosive does
+    not throw the arms, and normalised against the track's own peak so a quiet
+    read animates as much as a loud one.
+    """
+    import numpy as np
+
+    try:
+        import av
+
+        with av.open(str(audio)) as container:
+            stream = container.streams.audio[0]
+            rate = stream.rate or 24000
+            samples = []
+            for frame in container.decode(stream):
+                arr = frame.to_ndarray().astype(np.float32)
+                samples.append(arr.mean(axis=0) if arr.ndim > 1 else arr)
+        if not samples:
+            return []
+        signal = np.concatenate(samples)
+    except Exception:  # noqa: BLE001
+        return []
+
+    if np.max(np.abs(signal)) > 1.5:
+        signal = signal / 32768.0
+
+    per_frame = max(1, int(rate / fps))
+    usable = (len(signal) // per_frame) * per_frame
+    if usable == 0:
+        return []
+    blocks = signal[:usable].reshape(-1, per_frame)
+    rms = np.sqrt(np.mean(blocks**2, axis=1))
+
+    peak = float(np.max(rms)) or 1.0
+    level = np.clip(rms / peak, 0.0, 1.0)
+
+    # Smooth over ~4 frames: speech is bursty and unsmoothed RMS reads as a
+    # twitch rather than emphasis.
+    kernel = np.ones(4) / 4.0
+    return np.convolve(level, kernel, mode="same").tolist()
+
+
 @dataclass(slots=True)
 class SceneAudio:
     scene: Scene
     audio: Path
     seconds: float
     words: list[tuple[str, float, float]]
+    envelope: list[float] = field(default_factory=list)
 
 
 async def voice_scenes(script: Script, work: Path, cast: dict[str, str] | None,
-                       transcriber=None) -> list[SceneAudio]:
+                       transcriber=None, fps: int = 30) -> list[SceneAudio]:
     """Narrate every scene and time its words.
 
     Each spoken line is synthesised separately so speakers keep their own
@@ -220,7 +267,8 @@ async def voice_scenes(script: Script, work: Path, cast: dict[str, str] | None,
             )
             words = _word_times(wav, transcriber)
 
-        out.append(SceneAudio(scene, joined, _duration(joined), words))
+        out.append(SceneAudio(scene, joined, _duration(joined), words,
+                              envelope_of(joined, fps)))
     return out
 
 
@@ -252,7 +300,10 @@ def render_scene(sa: SceneAudio, sink, size: tuple[int, int], fps: int,
             for figure in on_stage:
                 figure.speaking = figure.name == shot.speaker
 
-            loudness = 0.55
+            # Gesture follows the voice, as the rig has always described.
+            frame_index = int((elapsed + local) * fps)
+            loudness = (sa.envelope[frame_index]
+                        if frame_index < len(sa.envelope) else 0.5)
             zoom = shot.zoom_from + (shot.zoom_to - shot.zoom_from) * ease_in_out(progress)
             camera = Camera(x=shot.pan * t, zoom=zoom)
             world = World(theme=shot.theme, props=shot.props)
@@ -261,7 +312,7 @@ def render_scene(sa: SceneAudio, sink, size: tuple[int, int], fps: int,
             for figure in on_stage:
                 fx, fy, fscale = placement(shot, figure, progress)
                 pose = pose_for(shot, figure, local, loudness)
-                figures.append((solve(pose), fx, fy, fscale))
+                figures.append((solve(pose), fx, fy, fscale, figure.facing))
 
             img = frame(size, world, camera, t, figures=figures, words=sa.words)
 
@@ -334,7 +385,7 @@ async def produce(script: Script, name: str, size: tuple[int, int] = (1920, 1080
     try:
         if progress:
             progress("narrating")
-        scenes = await voice_scenes(script, work, cast, transcriber)
+        scenes = await voice_scenes(script, work, cast, transcriber, fps)
 
         listing = work / "all.txt"
         listing.write_text(
