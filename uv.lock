@@ -30,6 +30,7 @@ members = [
     "mcp-selfdev",
     "mcp-tasks",
     "mcp-ui",
+    "mcp-video",
     "mcp-vision",
     "mcp-workshop",
 ]
@@ -1058,6 +1059,25 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.27" },
     { name = "jarvis-shared", editable = "packages/shared-py" },
     { name = "mcp", specifier = ">=1.2.0" },
+]
+
+[[package]]
+name = "mcp-video"
+version = "0.1.0"
+source = { editable = "services/mcp-video" }
+dependencies = [
+    { name = "edge-tts" },
+    { name = "mcp" },
+    { name = "numpy" },
+    { name = "pillow" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "edge-tts", specifier = ">=7.0" },
+    { name = "mcp", specifier = ">=1.2.0" },
+    { name = "numpy", specifier = ">=1.26" },
+    { name = "pillow", specifier = ">=10.0" },
 ]
 
 [[package]]

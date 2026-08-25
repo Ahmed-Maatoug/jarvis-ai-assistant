@@ -25,6 +25,7 @@ members = [
     "services/mcp-vision",
     "services/mcp-ui",
     "services/mcp-lab",
+    "services/mcp-video",
     "services/mcp-chemicals",
     "packages/shared-py",
 ]
