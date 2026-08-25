@@ -1,69 +1,29 @@
 {
   "name": "web-fluid",
   "vessel": "beaker",
-  "notes": "PVA + borax cross-linked polymer",
+  "notes": "From the chemistry bench: web fluid",
   "steps": [
     {
       "action": "pour",
-      "chemical": "PVA glue",
-      "amount": 100.0,
-      "unit": "ml",
-      "seconds": 0.0,
-      "note": "the polymer backbone",
-      "hazard": "inert",
-      "colour": "#8fb6c4"
-    },
-    {
-      "action": "pour",
-      "chemical": "distilled water",
+      "chemical": "copper(II) sulfate",
       "amount": 100.0,
       "unit": "ml",
       "seconds": 0.0,
       "note": "",
-      "hazard": "inert",
-      "colour": "#8fb6c4"
+      "hazard": "toxic",
+      "colour": "#a69ef2"
     },
     {
       "action": "stir",
       "chemical": "",
       "amount": 0.0,
       "unit": "ml",
-      "seconds": 30.0,
+      "seconds": 20,
       "note": "until uniform",
-      "hazard": "unknown",
-      "colour": "#5b7a86"
-    },
-    {
-      "action": "pour",
-      "chemical": "borax",
-      "amount": 4.0,
-      "unit": "g",
-      "seconds": 0.0,
-      "note": "the cross-linker, slowly",
-      "hazard": "inert",
-      "colour": "#8fb6c4"
-    },
-    {
-      "action": "stir",
-      "chemical": "",
-      "amount": 0.0,
-      "unit": "ml",
-      "seconds": 60.0,
-      "note": "it will thicken as it links",
-      "hazard": "unknown",
-      "colour": "#5b7a86"
-    },
-    {
-      "action": "observe",
-      "chemical": "",
-      "amount": 0.0,
-      "unit": "ml",
-      "seconds": 0.0,
-      "note": "should string when pulled",
       "hazard": "unknown",
       "colour": "#5b7a86"
     }
   ],
   "warnings": [],
-  "updated_at": "2026-08-24T23:35:05.776949+00:00"
+  "updated_at": "2026-08-25T00:56:11.491861+00:00"
 }
