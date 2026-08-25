@@ -59,3 +59,4 @@ data/models/
 # Chrome profile for mcp-browser. Contains Login Data, cookies and session
 # tokens for every site Jarvis signs into. Never version this.
 data/browser-profile/
+data/videos/
