@@ -1,0 +1,161 @@
+[Scene 1]
+Narrator: You type a message to a friend and press send. It feels instant. It feels like the words simply appear on the other side of the world.
+[Visuals: a figure stands alone in a dark room, tapping at a glowing phone -> the camera drifts in slowly until the glow fills the frame. Exact visible text: SEND.]
+
+[Scene 2]
+Narrator: But nothing about it is instant, and nothing about it is simple. In the time it takes you to blink, your message has been torn into pieces, wrapped in instructions, and thrown into the largest machine humans have ever built.
+[Visuals: the glow shatters into dozens of small squares scattering outward into darkness]
+
+[Scene 3]
+Narrator: This is the story of what happens in that blink. And it starts with something strange. Your message does not travel as a message at all.
+[Visuals: a figure gestures toward the empty dark, the squares drifting past. Exact visible text: NOT A MESSAGE.]
+
+[Scene 4]
+Narrator: Before it leaves your phone, your message is cut into packets. Small, numbered fragments, each one carrying a fraction of what you wrote.
+[Visuals: a bright line snaps into six numbered blocks arranged in a neat row]
+
+[Scene 5]
+Narrator: Each packet gets a label. Where it came from. Where it is going. Which piece of the whole it happens to be.
+[Visuals: a figure points at a tall sign as the blocks file past beneath it]
+
+[Scene 6]
+Narrator: And then the packets do something that seems almost careless. They scatter. They do not travel together, and they do not follow the same road.
+[Visuals: the neat row breaks apart, blocks running off in different directions across a dark plain]
+
+[Scene 7]
+Narrator: One might cross an ocean. Another might cut through three cities. They will take different paths, at different speeds, and none of them knows what the others are doing.
+[Visuals: a figure runs across a wide landscape under the stars toward distant mountains]
+
+[Scene 8]
+Narrator: This sounds like a mistake. It is the opposite. It is the single decision that made the internet possible.
+[Visuals: the figure stops and turns back toward the camera. Exact visible text: BY DESIGN.]
+
+[Scene 9]
+Narrator: Because if every message needed one clear road from start to finish, a single broken cable would stop everything. Instead, the packets simply go around.
+[Visuals: a figure walks toward a fallen barrier, pauses, and steps around it]
+
+[Scene 10]
+Narrator: The first stop is your router. The small box in your home that most people only think about when it stops working.
+[Visuals: a lone box sits on an empty plain, a figure approaching it in the morning light]
+
+[Scene 11]
+Narrator: The router does one job, and it does it millions of times a day. It looks at a packet, decides which direction gets it closer, and passes it on.
+[Visuals: a figure points down a path leading away toward the horizon]
+
+[Scene 12]
+Narrator: It does not know the whole route. It does not need to. It only knows the next step, and that is enough.
+[Visuals: the figure shrugs at the camera under a bright morning sky. Exact visible text: ONE STEP AHEAD.]
+
+[Scene 13]
+Narrator: From your home, the packet moves to your internet provider, and the scale changes completely.
+[Visuals: a figure walks toward a city skyline rising in the distance]
+
+[Scene 14]
+Narrator: Here, packets from thousands of homes arrive together. Video calls, photographs, bank transfers, arguments, apologies. All of it reduced to the same numbered fragments.
+[Visuals: crowded city buildings under a bright sky, blocks streaming between them]
+
+[Scene 15]
+Narrator: And the machine treats them all identically. It does not know which packet carries a business deal and which carries a photograph of a cat.
+[Visuals: a figure stands still among the buildings, arms open]
+
+[Scene 16]
+Narrator: That indifference is not a flaw either. It is why anyone can build anything on top of it without asking permission first.
+[Visuals: a figure gestures broadly at the city. Exact visible text: NO PERMISSION NEEDED.]
+
+[Scene 17]
+Narrator: Now the packet faces the hardest part of the journey. The ocean.
+[Visuals: the city falls away into an empty dark plain under a deep night sky]
+
+[Scene 18]
+Narrator: Most people assume international traffic goes by satellite. Almost none of it does.
+[Visuals: a figure looks up at the empty stars and shakes their head]
+
+[Scene 19]
+Narrator: More than ninety-five percent of it travels through cables lying on the sea floor. Bundles of glass, each fibre about the width of a human hair.
+[Visuals: a long line stretches across the dark toward the horizon. Exact visible text: 95 PERCENT.]
+
+[Scene 20]
+Narrator: Inside them, your message is not electricity. It is light. Pulses of it, flashing on and off billions of times a second.
+[Visuals: a figure stands beside the glowing line, watching it pulse]
+
+[Scene 21]
+Narrator: Those pulses cross an ocean in under a tenth of a second. Fast enough that the delay you feel is almost never the distance.
+[Visuals: a figure runs full speed along the line into the dark]
+
+[Scene 22]
+Narrator: It is the stopping. Every router along the way has to receive the packet, read the label, and decide where it goes next. That is where the time goes.
+[Visuals: a figure stops abruptly and thinks, hand to chin, under the night sky]
+
+[Scene 23]
+Narrator: And along the way, packets are lost. Not occasionally. Constantly. A router gets overwhelmed, a cable flickers, and a fragment simply vanishes.
+[Visuals: a block dissolves into nothing on an empty dark plain]
+
+[Scene 24]
+Narrator: Nobody stops. Nobody raises an alarm. The system was built assuming this would happen.
+[Visuals: a figure walks past the empty space without pausing]
+
+[Scene 25]
+Narrator: On the other side, your friend's phone has been quietly counting. Packet one. Packet two. Packet four.
+[Visuals: numbered blocks stacking into a neat pile under the stars]
+
+[Scene 26]
+Narrator: Packet three never arrived. So the phone sends a single question back across the world. Where is number three?
+[Visuals: a figure points urgently back the way they came. Exact visible text: WHERE IS THREE?]
+
+[Scene 27]
+Narrator: And your phone, which has been holding on to a copy of everything it sent, sends it again. Nobody involved ever notices.
+[Visuals: a figure walks back along the path carrying a single block]
+
+[Scene 28]
+Narrator: This is the part people find hardest to believe. The internet does not promise delivery. It promises to keep trying.
+[Visuals: a figure stands alone in the empty dark, arms crossed. Exact visible text: KEEP TRYING.]
+
+[Scene 29]
+Narrator: The packets that survive arrive out of order, seconds apart, from different directions. Meaningless on their own.
+[Visuals: blocks arriving scattered across a dark plain from several directions]
+
+[Scene 30]
+Narrator: But every one carries its number. So the phone sorts them, stacks them in sequence, and the fragments become words again.
+[Visuals: the scattered blocks slide together into a single ordered line]
+
+[Scene 31]
+Emma: So it gets torn apart, sent down different roads, and some of it gets lost on the way?
+Sam: Every single time. And it still arrives before you finish looking at the screen.
+[Visuals: two figures stand facing each other on a quiet plain at dusk]
+
+[Scene 32]
+Emma: That should not work.
+Sam: It should not. And yet it has been working, without a break, for over fifty years.
+[Visuals: two figures under a deep sunset sky, one gesturing at the horizon]
+
+[Scene 33]
+Narrator: What makes it hold together is not that any single piece is reliable. Almost none of them are.
+[Visuals: a figure walks slowly across the dusk landscape toward the light]
+
+[Scene 34]
+Narrator: It is that every piece assumes the others will fail, and keeps going anyway.
+[Visuals: a figure climbs a low rise, the sunset spreading behind them. Exact visible text: ASSUME FAILURE.]
+
+[Scene 35]
+Narrator: No one is in charge of the route your message takes. No central office plans it. Each router makes one small decision with the little it knows.
+[Visuals: a figure stands at a junction, looking down two paths]
+
+[Scene 36]
+Narrator: And out of millions of those small, ignorant decisions, something remarkably reliable appears.
+[Visuals: a figure cheers with both arms raised under a bright sky]
+
+[Scene 37]
+Narrator: Your message crossed continents, survived losses you never saw, and was reassembled by a stranger's machine from numbered fragments.
+[Visuals: a figure walks quietly through a city in the daylight]
+
+[Scene 38]
+Narrator: All of it in less time than it took you to lower the phone.
+[Visuals: a figure lowers their arms and stands still in the bright morning]
+
+[Scene 39]
+Narrator: The next time a message seems to appear instantly, it is worth remembering what actually happened. Nothing about it was instant. Nothing about it was guaranteed.
+[Visuals: a lone figure stands under a wide open sky. Exact visible text: NOTHING GUARANTEED.]
+
+[Scene 40]
+Narrator: It simply kept trying, across every ocean, until it got there.
+[Visuals: the camera pulls slowly back until the figure is a small mark on an enormous landscape]

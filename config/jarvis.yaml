@@ -60,22 +60,22 @@ voice:
     #   en-GB-ThomasNeural  - crisper, more clipped
     #   en-GB-OliverNeural  - warmer, slightly younger
     edge_voice: en-GB-RyanNeural
-    edge_rate: "+6%"      # brisk without sounding rushed
-    edge_pitch: "-4Hz"    # lower reads as calmer and more authoritative
+    edge_rate: "+2%"      # brisk without sounding rushed
+    edge_pitch: "-6Hz"    # lower reads as calmer and more authoritative
     edge_volume: "+8%"    # carries better on a phone speaker
     # The Jarvis timbre: a human read with a machine layered underneath.
     # Additive, not a vocoder - every word stays intelligible. Raise
     # detune_mix and ring_depth for more machine, lower for more human.
     character:
       enabled: true
-      detune_cents: -14.0   # pitch of the ghost layer under the voice
-      detune_mix: 0.34      # how present that ghost is
-      comb_ms: 13.0         # metallic resonance of a small enclosure
-      comb_mix: 0.22
-      ring_hz: 74.0         # electronic edge on consonants
-      ring_depth: 0.10      # above ~0.20 it starts to sound broken
-      presence_db: 3.0
-      drive: 1.06
+      detune_cents: -18.0   # pitch of the ghost layer under the voice
+      detune_mix: 0.42      # how present that ghost is
+      comb_ms: 16.0         # metallic resonance of a small enclosure
+      comb_mix: 0.28
+      ring_hz: 68.0         # electronic edge on consonants
+      ring_depth: 0.14      # above ~0.20 it starts to sound broken
+      presence_db: 4.5
+      drive: 1.08
     # Offline-natural (optional): pip install 'jarvis-voice[kokoro]'
     kokoro_model: config/voices/kokoro-v1.0.onnx
     kokoro_voices: config/voices/voices-v1.0.bin

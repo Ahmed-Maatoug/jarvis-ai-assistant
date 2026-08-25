@@ -87,6 +87,138 @@ async def check(payload: dict = Body(...)) -> dict[str, Any]:
     }
 
 
+SCRIPT_BRIEF = """You write shot scripts for stickman explainer videos.
+
+Format, exactly:
+[Scene 1]
+Narrator: one or two spoken sentences.
+[Visuals: what is seen -> what the camera does. Exact visible text: SHORT PHRASE.]
+
+Rules that matter:
+- Every spoken line begins with a speaker name and a colon. Narration uses
+  "Narrator:". Give a character a name only if the piece genuinely has dialogue.
+- Everything in brackets is direction and is never spoken aloud.
+- Separate two visual beats within one scene with "->".
+- "Exact visible text:" is optional and should appear in maybe one scene in
+  three. Keep it to a few words in capitals.
+- Write for narration: plain, concrete sentences a person can say in one
+  breath. No headings, no bullet points, no markdown, no commentary.
+
+Return only the script."""
+
+
+@router.post("/generate")
+async def generate(payload: dict = Body(...)) -> dict[str, Any]:
+    """Write a script from a topic.
+
+    Goes through core's LLM router rather than talking to a provider directly,
+    because that is where model policy lives and this should follow whatever
+    Jarvis is currently configured to use.
+    """
+    from jarvis_shared.models import Message, SystemBlock
+
+    from ..llm.base import StreamContext
+    from ..llm.router import get_router
+
+    topic = str(payload.get("topic", "")).strip()
+    if not topic:
+        raise HTTPException(status_code=400, detail="give it a topic")
+
+    try:
+        minutes = max(0.5, min(15.0, float(payload.get("minutes", 10))))
+    except (TypeError, ValueError):
+        minutes = 10.0
+
+    # Narration runs near 155 wpm, so ask for the word count the runtime needs
+    # rather than a number of scenes — length is what the caller actually cares
+    # about, and scene count follows from it.
+    words = int(minutes * 155)
+    scenes = max(3, int(minutes * 4))
+
+    ask = (
+        f"Write a stickman explainer script about: {topic}\n\n"
+        f"Target roughly {words} words of spoken narration across about "
+        f"{scenes} scenes, so it runs near {minutes:.0f} minutes when read aloud."
+    )
+
+    try:
+        routed = get_router().route("general")
+        ctx = StreamContext(
+            messages=[Message(role="user", content=ask)],
+            system=[SystemBlock(text=SCRIPT_BRIEF)],
+            max_tokens=8192,
+        )
+        chunks: list[str] = []
+        async for event in routed.provider.stream(ctx):
+            text = getattr(event, "text", None)
+            if isinstance(text, str):
+                chunks.append(text)
+        script = "".join(chunks).strip()
+    except Exception as exc:  # noqa: BLE001
+        log.warning("video.generate_failed", error=str(exc)[:200])
+        raise HTTPException(status_code=503, detail=f"could not generate: {exc}") from exc
+
+    if not script:
+        raise HTTPException(status_code=503, detail="the model returned nothing")
+
+    from mcp_video.script import parse
+
+    parsed = parse(script)
+    return {
+        "script": script,
+        "scenes": len(parsed.scenes),
+        "words": parsed.word_count,
+        "estimated_seconds": round(parsed.estimated_seconds(), 1),
+        "warnings": parsed.warnings,
+    }
+
+
+@router.post("/render")
+async def render(payload: dict = Body(...)) -> dict[str, Any]:
+    """Start a render from the console.
+
+    The studio could show a script, check it and play the result, but the one
+    action in between could only be reached by asking Jarvis out loud. A button
+    that writes a script while the obvious action is missing is worse than no
+    button at all.
+    """
+    import asyncio
+
+    from mcp_video.script import parse
+    from mcp_video.server import Job, _run, _safe
+
+    script_text = str(payload.get("script", "")).strip()
+    if not script_text:
+        raise HTTPException(status_code=400, detail="nothing to render")
+
+    parsed = parse(script_text)
+    if not parsed.scenes:
+        raise HTTPException(status_code=400, detail="that script has no scenes")
+
+    name = _safe(str(payload.get("name") or "untitled"))
+    existing = Job.load(name)
+    if existing and existing.status not in ("done", "failed"):
+        raise HTTPException(status_code=409, detail=f"{name} is already rendering")
+
+    sizes = {"720p": (1280, 720), "1080p": (1920, 1080), "1440p": (2560, 1440)}
+    size = sizes.get(str(payload.get("resolution", "1080p")), (1920, 1080))
+    try:
+        fps = int(payload.get("fps", 30))
+    except (TypeError, ValueError):
+        fps = 30
+
+    job = Job(name=name, status="queued")
+    job.save()
+    asyncio.create_task(_run(job, script_text, size, fps, None))
+
+    return {
+        "name": name,
+        "scenes": len(parsed.scenes),
+        "estimated_seconds": round(parsed.estimated_seconds(), 1),
+        "render_estimate_minutes": round(parsed.estimated_seconds() * 1.6 / 60, 1),
+    }
+
+
 @router.get("/film/{name}")
 async def film(name: str, request: Request):  # noqa: ANN201
     """Stream a finished film.

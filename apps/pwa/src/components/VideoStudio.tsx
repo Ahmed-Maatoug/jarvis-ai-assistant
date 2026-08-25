@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import HudPrompt from './HudPrompt'
 import { useStore } from '../store'
 
 /* The video studio.
@@ -43,6 +44,10 @@ export default function VideoStudio() {
   const [jobs, setJobs] = useState<Job[]>([])
   const [films, setFilms] = useState<Film[]>([])
   const [playing, setPlaying] = useState<Film | null>(null)
+  const [asking, setAsking] = useState(false)
+  const [naming, setNaming] = useState(false)
+  const [writing, setWriting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const activity = useStore((s) => s.activity)
 
   const refresh = useCallback(() => {
@@ -83,14 +88,61 @@ export default function VideoStudio() {
     return () => { if (timer.current) window.clearTimeout(timer.current) }
   }, [script])
 
+  const generate = async (topic: string) => {
+    if (!topic) return
+    setWriting(true)
+    setError(null)
+    try {
+      const res = await fetch('/api/video/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ topic, minutes: 10 }),
+      })
+      if (!res.ok) throw new Error((await res.json()).detail ?? 'failed')
+      const made = await res.json()
+      setScript(made.script)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not write a script')
+    } finally {
+      setWriting(false)
+    }
+  }
+
+  const renderFilm = async (name: string) => {
+    if (!name || !script.trim()) return
+    setError(null)
+    try {
+      const res = await fetch('/api/video/render', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, script, resolution: '1080p', fps: 30 }),
+      })
+      if (!res.ok) throw new Error((await res.json()).detail ?? 'could not start')
+      const started = await res.json()
+      setError(null)
+      refresh()
+      // The queue polls itself from here, so there is nothing to wait on.
+      void started
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not start the render')
+    }
+  }
+
   const active = jobs.filter((j) => RUNNING.includes(j.status))
 
   return (
     <div className="pointer-events-auto absolute inset-0 z-20 flex gap-3 p-4 pt-20 text-[#dcf0f8]">
       {/* ------------------------------------------------ the script */}
       <section className="hud-panel hud-clip flex w-[38%] shrink-0 flex-col gap-2 p-3">
-        <div className="tracking-hud flex items-center justify-between text-[10px] text-[#5b7a86]">
+        <div className="tracking-hud flex items-center justify-between gap-2 text-[10px] text-[#5b7a86]">
           <span>SCRIPT</span>
+          <button
+            onClick={() => setAsking(true)}
+            disabled={writing}
+            className="border border-[#00d9ff] px-2 py-0.5 text-[10px] text-[#00d9ff] disabled:opacity-40"
+          >
+            {writing ? 'writing…' : 'Write script'}
+          </button>
           {check && (
             <span className="font-mono">
               {check.scenes.length} scenes · {check.words} words ·{' '}
@@ -123,16 +175,35 @@ export default function VideoStudio() {
           </div>
         )}
 
+        {error && (
+          <div className="border-l-2 border-[#ff4d6a] bg-[#0c222b] px-2 py-1.5 text-[11px] text-[#ff4d6a]">
+            {error}
+          </div>
+        )}
+
         {check && check.warnings.length > 0 && (
           <div className="border-l-2 border-[#ff9a4c] bg-[#0c222b] px-2 py-1.5 text-[11px] text-[#ff9a4c]">
             {check.warnings.map((w, i) => <div key={i}>{w}</div>)}
           </div>
         )}
 
+        <button
+          onClick={() => setNaming(true)}
+          disabled={!script.trim() || active.length > 0}
+          className="border border-[#6be0ad] px-3 py-2 text-sm text-[#6be0ad] transition hover:bg-[#0c222b] disabled:opacity-40"
+        >
+          {active.length > 0 ? 'A render is already running' : 'Render video'}
+          {check && active.length === 0 && (
+            <span className="ml-2 font-mono text-[10px] text-[#5b7a86]">
+              ~{Math.round(check.estimated_seconds * 1.6 / 60)} min
+            </span>
+          )}
+        </button>
+
         <p className="text-[10px] leading-snug text-[#5b7a86]">
-          Ask Jarvis to render it — <span className="text-[#86a9b6]">&ldquo;make this into a
-          video called aurora&rdquo;</span>. Bracketed direction is never spoken; every speaker
-          gets their own voice.
+          Or ask Jarvis — <span className="text-[#86a9b6]">&ldquo;make this into a video called
+          aurora&rdquo;</span>. Bracketed direction is never spoken; every speaker gets their
+          own voice.
         </p>
       </section>
 
@@ -227,6 +298,24 @@ export default function VideoStudio() {
           </>
         )}
       </aside>
+      {naming && (
+        <HudPrompt
+          title="Name this film"
+          value="untitled"
+          confirmLabel="Render"
+          onConfirm={(v) => { setNaming(false); void renderFilm(v) }}
+          onCancel={() => setNaming(false)}
+        />
+      )}
+      {asking && (
+        <HudPrompt
+          title="Write a new script about..."
+          placeholder="how the aurora forms"
+          confirmLabel="Write it"
+          onConfirm={(v) => { setAsking(false); void generate(v) }}
+          onCancel={() => setAsking(false)}
+        />
+      )}
     </div>
   )
 }
