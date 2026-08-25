@@ -24,6 +24,7 @@ from mcp_chemicals.hazards import check_mixture, classify
 from mcp_chemicals.store import ChemicalStore
 
 from .formulations import ACTIONS, Formulation, Step, colour_for, safe_name
+from .reactions import predict
 
 app = Server("mcp-lab")
 DB = os.environ.get("JARVIS_CHEMICALS_DB", "data/chemicals.db")
@@ -136,6 +137,23 @@ async def list_tools() -> list[Tool]:
                 "Run a formulation for real: deducts every ingredient from the shelf.\n\n"
                 "Refuses if stock is short, and refuses outright on a danger-level "
                 "incompatibility rather than asking for confirmation."
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {"name": {"type": "string"}},
+                "required": ["name"],
+            },
+        ),
+        Tool(
+            name="test_formulation",
+            description=(
+                "Predict what a formulation produces before or after running it: the "
+                "product, what it should look like, what to watch for, and whether it "
+                "worked.\n\n"
+                "Say plainly when there is no recognised reaction - most mixtures are "
+                "just mixtures, and inventing a product name would be believed.\n\n"
+                "For a dangerous combination this describes the consequence, which is "
+                "why the lab refuses to run it. That is a warning, not a method."
             ),
             inputSchema={
                 "type": "object",
@@ -305,6 +323,29 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
                 text=f"Made {form.name}. Deducted from the shelf:\n" + "\n".join(used) + tail,
             )
         ]
+
+    if name == "test_formulation":
+        form = Formulation.load(arguments["name"])
+        if not form:
+            return [TextContent(type="text", text=f"No formulation called {arguments['name']}.")]
+        _rescan(form)
+
+        outcome = predict(
+            [(s.chemical, s.amount, s.unit) for s in form.steps if s.action == "pour"],
+            form.warnings,
+        )
+        lines = [
+            f"{form.name}",
+            "",
+            f"Product:    {outcome.product}",
+            f"Appearance: {outcome.appearance}",
+            "",
+            "What to watch for:",
+        ]
+        lines.extend(f"  - {o}" for o in outcome.observations)
+        lines.append("")
+        lines.append(("RESULT: " if outcome.succeeded else "OUTCOME: ") + outcome.verdict)
+        return [TextContent(type="text", text="\n".join(lines))]
 
     if name == "formulate_from_mix":
         from mcp_chemicals.projects import ChemProjectStore

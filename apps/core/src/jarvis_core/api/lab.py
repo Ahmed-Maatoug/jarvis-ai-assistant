@@ -156,6 +156,61 @@ async def delete_mix(pid: str) -> dict[str, str]:
     return {"result": _projects().delete(pid)}
 
 
+@router.post("/mixes/{pid}/formulate")
+async def formulate_mix(pid: str) -> dict[str, Any]:
+    """Turn a canvas into an ordered procedure on the bench.
+
+    Same ordering the tool uses — solvent first, most reactive last — so a mix
+    sent from the console and one sent by voice produce the same procedure.
+    """
+    from mcp_lab.formulations import Formulation, Step, colour_for
+    from mcp_lab.server import _ADD_ORDER
+
+    project = _projects().get(pid)
+    if not project:
+        raise HTTPException(status_code=404, detail="no such project")
+    if not project["liquids"]:
+        raise HTTPException(status_code=400, detail="that project's canvas is empty")
+
+    form = Formulation(
+        name=project["name"].replace(" ", "-").lower()[:60],
+        vessel=project.get("vessel", "beaker"),
+        notes=f"From the chemistry bench: {project['name']}",
+    )
+    for entry in sorted(
+        project["liquids"], key=lambda e: _ADD_ORDER.get(e.get("hazard", ""), 5)
+    ):
+        hazard = entry.get("hazard", "unknown")
+        form.steps.append(
+            Step(
+                action="pour",
+                chemical=entry["name"],
+                amount=float(entry.get("amount", 0)),
+                unit=entry.get("unit", "ml"),
+                hazard=hazard,
+                colour=colour_for(hazard),
+            )
+        )
+        form.steps.append(Step(action="stir", seconds=20, note="until uniform"))
+
+    from mcp_chemicals.hazards import check_mixture
+
+    form.warnings = check_mixture(
+        [(e["name"], e.get("hazard", "unknown")) for e in project["liquids"]]
+    )
+    form.save()
+
+    # Bring the bench up, so pressing the button shows you the result.
+    try:
+        from jarvis_shared.console import navigate
+
+        await navigate("lab")
+    except Exception:  # noqa: BLE001
+        pass
+
+    return {"name": form.name, "steps": len(form.steps), "warnings": form.warnings}
+
+
 # ---------------------------------------------------------------- formulations
 
 
@@ -190,7 +245,21 @@ async def formulation(name: str) -> dict[str, Any]:
     totals = form.totals()
     in_stock, short = store.have(totals)
 
+    from mcp_lab.reactions import predict
+
+    outcome = predict(
+        [(x.chemical, x.amount, x.unit) for x in form.steps if x.action == "pour"],
+        form.warnings,
+    )
+
     return {
+        "outcome": {
+            "product": outcome.product,
+            "appearance": outcome.appearance,
+            "succeeded": outcome.succeeded,
+            "observations": outcome.observations,
+            "verdict": outcome.verdict,
+        },
         "name": form.name,
         "vessel": form.vessel,
         "notes": form.notes,

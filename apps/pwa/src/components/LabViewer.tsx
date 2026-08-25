@@ -18,6 +18,14 @@ export function isLabTool(tool?: string): boolean {
     || tool.includes('show_formulation') || tool.includes('new_formulation'))
 }
 
+export interface Outcome {
+  product: string
+  appearance: string
+  succeeded: boolean
+  observations: string[]
+  verdict: string
+}
+
 export interface Formulation {
   name: string
   vessel: string
@@ -26,6 +34,7 @@ export interface Formulation {
   in_stock: boolean
   short: string[]
   steps: BenchStep[]
+  outcome?: Outcome
 }
 
 const VESSELS: VesselShape[] = ['beaker', 'flask', 'cylinder', 'round']
@@ -103,6 +112,7 @@ export default function LabViewer() {
     return () => clearTimeout(t)
   }, [playing, step, data])
 
+  const finished = !!data && step >= data.steps.length - 1
   const danger = (data?.warnings ?? []).filter((w) => w.startsWith('[DANGER]'))
   const other = (data?.warnings ?? []).filter((w) => !w.startsWith('[DANGER]'))
 
@@ -233,6 +243,31 @@ export default function LabViewer() {
             ))}
             {data?.steps.length === 0 && <li className="text-[#5b7a86]">No steps yet.</li>}
           </ol>
+
+          {data?.outcome && (finished || !playing) && (
+            <div
+              className="mt-3 border-l-2 px-2 py-2 text-xs"
+              style={{
+                borderColor: data.outcome.succeeded ? '#6be0ad' : '#ff4d6a',
+                background: '#0c222b',
+              }}
+            >
+              <div
+                className="tracking-hud mb-1 text-[10px] uppercase"
+                style={{ color: data.outcome.succeeded ? '#6be0ad' : '#ff4d6a' }}
+              >
+                {data.outcome.succeeded ? 'Result' : 'Outcome'}
+              </div>
+              <div className="text-[#dcf0f8]">{data.outcome.product}</div>
+              <div className="mb-1 text-[#86a9b6]">{data.outcome.appearance}</div>
+              <ul className="mb-1 flex flex-col gap-0.5 text-[#5b7a86]">
+                {data.outcome.observations.map((o, i) => <li key={i}>- {o}</li>)}
+              </ul>
+              <div style={{ color: data.outcome.succeeded ? '#6be0ad' : '#ff4d6a' }}>
+                {data.outcome.verdict}
+              </div>
+            </div>
+          )}
 
           {other.length > 0 && (
             <div className="mt-3 border-l-2 border-[#ff9a4c] bg-[#0c222b] px-2 py-1.5 text-xs text-[#ff9a4c]">

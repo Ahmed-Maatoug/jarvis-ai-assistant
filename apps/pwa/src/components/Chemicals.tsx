@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import HudPrompt, { HudConfirm } from './HudPrompt'
 import { CATEGORIES, REAGENTS, hazardColour, liquidColour } from '../reagents'
 import { useStore } from '../store'
 
@@ -63,6 +64,16 @@ export default function Chemicals() {
   const [category, setCategory] = useState<string>(CATEGORIES[0])
   const [selected, setSelected] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
+  // Every prompt and confirmation is rendered by the console itself; nothing
+  // hands off to the browser's own dialogs.
+  const [dialog, setDialog] = useState<
+    | { kind: 'new' }
+    | { kind: 'rename' }
+    | { kind: 'delete-mix' }
+    | { kind: 'remove-shelf'; name: string }
+    | { kind: 'use-stock'; name: string; unit: string }
+    | null
+  >(null)
   const canvas = useRef<HTMLDivElement>(null)
   const activity = useStore((s) => s.activity)
 
@@ -141,8 +152,7 @@ export default function Chemicals() {
     }])
   }
 
-  const newMix = async () => {
-    const name = window.prompt('Name this mix', 'Untitled mix')
+  const newMix = async (name: string) => {
     if (!name) return
     const res = await fetch('/api/lab/mixes', {
       method: 'POST',
@@ -152,15 +162,53 @@ export default function Chemicals() {
     if (res?.ok) { await refreshMixes(); await refreshMix() }
   }
 
-  const rename = async () => {
-    if (!mix) return
-    const name = window.prompt('Rename this mix', mix.name)
-    if (name) { await save(mix.liquids, name); void refreshMixes() }
+  const rename = async (name: string) => {
+    if (!mix || !name) return
+    await save(mix.liquids, name)
+    void refreshMixes()
   }
 
   const openMix = async (id: string) => {
     const res = await fetch(`/api/lab/mixes/${id}/open`, { method: 'POST' }).catch(() => null)
     if (res?.ok) setMix(await res.json())
+  }
+
+  const deleteMix = async () => {
+    if (!mix) return
+    await fetch(`/api/lab/mixes/${mix.id}`, { method: 'DELETE' }).catch(() => null)
+    await refreshMixes()
+    await refreshMix()
+    setNote(`Deleted ${mix.name}`)
+  }
+
+  const removeFromShelf = async (name: string) => {
+    await fetch(`/api/lab/chemicals/${encodeURIComponent(name)}`, { method: 'DELETE' })
+      .catch(() => null)
+    if (selected === name) setSelected(null)
+    setNote(`Removed ${name} from the shelf`)
+    void refreshShelf()
+  }
+
+  const sendToLab = async () => {
+    if (!mix) return
+    const res = await fetch(`/api/lab/mixes/${mix.id}/formulate`, { method: 'POST' })
+      .catch(() => null)
+    if (!res?.ok) { setNote('Could not send to the lab'); return }
+    const made = await res.json()
+    // Core switches the console to the bench, so there is nothing more to do
+    // here than say what was made in case the socket is down.
+    setNote(`Sent ${made.name} to the lab (${made.steps} steps)`)
+  }
+
+  const useStock = async (name: string, amount: number) => {
+    const res = await fetch('/api/lab/chemicals/use', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, amount }),
+    }).catch(() => null)
+    // A refusal is the shelf staying honest, so show why rather than swallow it.
+    setNote(res?.ok ? `Used ${amount} of ${name}` : `Not enough ${name} on the shelf`)
+    void refreshShelf()
   }
 
   // ------------------------------------------------------------- derived
@@ -221,6 +269,28 @@ export default function Chemicals() {
                   <span className="shrink-0 font-mono text-[10px] text-[#5b7a86]">
                     {c.quantity}{c.unit}
                   </span>
+                  <button
+                    title={`Use some ${c.name}`}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setDialog({ kind: 'use-stock', name: c.name, unit: c.unit })
+                    }}
+                    className="shrink-0 px-0.5 text-[11px] text-[#86a9b6] hover:text-[#00d9ff]"
+                  >
+                    −
+                  </button>
+                  <button
+                    title={`Remove ${c.name} from the shelf`}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setDialog({ kind: 'remove-shelf', name: c.name })
+                    }}
+                    className="shrink-0 px-0.5 text-[11px] text-[#ff4d6a]/70 hover:text-[#ff4d6a]"
+                  >
+                    ×
+                  </button>
                 </div>
               </li>
             ))}
@@ -273,11 +343,11 @@ export default function Chemicals() {
               <option key={m.id} value={m.id}>{m.name} ({m.count})</option>
             ))}
           </select>
-          <button onClick={newMix}
+          <button onClick={() => setDialog({ kind: 'new' })}
                   className="border border-[#00d9ff] px-2 py-1 text-xs text-[#00d9ff]">
             New mix
           </button>
-          <button onClick={rename} disabled={!mix}
+          <button onClick={() => setDialog({ kind: 'rename' })} disabled={!mix}
                   className="border border-[#163a46] px-2 py-1 text-xs disabled:opacity-40">
             Rename
           </button>
@@ -287,6 +357,21 @@ export default function Chemicals() {
             className="border border-[#163a46] px-2 py-1 text-xs disabled:opacity-40"
           >
             Clear
+          </button>
+          <button
+            onClick={() => setDialog({ kind: 'delete-mix' })}
+            disabled={!mix}
+            className="border border-[#163a46] px-2 py-1 text-xs text-[#ff4d6a] disabled:opacity-40"
+          >
+            Delete
+          </button>
+          <button
+            onClick={sendToLab}
+            disabled={!mix?.liquids.length}
+            className="border border-[#6be0ad] px-2 py-1 text-xs text-[#6be0ad] disabled:opacity-40"
+            title="Turn this canvas into an ordered procedure and open it on the bench"
+          >
+            Send to lab
           </button>
           <span className="ml-auto font-mono text-[11px] text-[#5b7a86]">
             drag from the shelf onto the canvas
@@ -399,6 +484,51 @@ export default function Chemicals() {
           </>
         )}
       </aside>
+
+      {dialog?.kind === 'new' && (
+        <HudPrompt
+          title="Name this mix"
+          value="Untitled mix"
+          onConfirm={(v) => { setDialog(null); void newMix(v) }}
+          onCancel={() => setDialog(null)}
+        />
+      )}
+      {dialog?.kind === 'rename' && mix && (
+        <HudPrompt
+          title="Rename this mix"
+          value={mix.name}
+          onConfirm={(v) => { setDialog(null); void rename(v) }}
+          onCancel={() => setDialog(null)}
+        />
+      )}
+      {dialog?.kind === 'use-stock' && (
+        <HudPrompt
+          title={`Use how much ${dialog.name}? (${dialog.unit})`}
+          value="100"
+          confirmLabel="Use"
+          onConfirm={(v) => {
+            const amount = Number(v)
+            setDialog(null)
+            if (amount > 0) void useStock(dialog.name, amount)
+          }}
+          onCancel={() => setDialog(null)}
+        />
+      )}
+      {dialog?.kind === 'delete-mix' && mix && (
+        <HudConfirm
+          title={`Delete "${mix.name}"? Its canvas goes with it.`}
+          onConfirm={() => { setDialog(null); void deleteMix() }}
+          onCancel={() => setDialog(null)}
+        />
+      )}
+      {dialog?.kind === 'remove-shelf' && (
+        <HudConfirm
+          title={`Take ${dialog.name} off the shelf entirely?`}
+          confirmLabel="Remove"
+          onConfirm={() => { setDialog(null); void removeFromShelf(dialog.name) }}
+          onCancel={() => setDialog(null)}
+        />
+      )}
     </div>
   )
 }

@@ -80,6 +80,8 @@ _TOOL_META: dict[str, dict[str, object]] = {
     "show_mix": {"risk": "low", "requires_confirmation": False},
     "clear_mix": {"risk": "low", "requires_confirmation": False},
     "formulate_from_mix": {"risk": "low", "requires_confirmation": False},
+    # Prediction only - reads a formulation and describes what it would do.
+    "test_formulation": {"risk": "low", "requires_confirmation": False},
 }
 
 

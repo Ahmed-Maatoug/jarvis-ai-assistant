@@ -313,3 +313,60 @@ def test_deleting_a_project(bench):
     project = bench.create("doomed")
     assert bench.delete(project["id"]) == "deleted"
     assert bench.get(project["id"]) is None
+
+
+# ---------------------------------------------------------------- outcomes
+
+
+def test_pva_and_borax_is_recognised_as_slime():
+    from mcp_lab.reactions import predict
+
+    outcome = predict([("PVA glue", 100, "ml"), ("borax", 4, "g")], [])
+    assert outcome.succeeded
+    assert "polymer" in outcome.product
+
+
+def test_acid_and_base_reports_heat():
+    from mcp_lab.reactions import predict
+
+    outcome = predict([("hydrochloric acid", 50, "ml"), ("sodium hydroxide", 20, "g")], [])
+    assert outcome.succeeded and "heat" in outcome.product
+
+
+def test_an_unrecognised_mixture_says_so_rather_than_inventing_a_product():
+    # A made-up product name would be believed, which is worse than admitting
+    # there is nothing characteristic to report.
+    from mcp_lab.reactions import predict
+
+    outcome = predict([("zorblaxium", 10, "ml"), ("water", 100, "ml")], [])
+    assert "not a reaction" in outcome.product
+    assert "No recognised reaction" in outcome.verdict
+
+
+def test_a_dangerous_mixture_is_described_and_marked_not_run():
+    from mcp_lab.reactions import predict
+
+    outcome = predict(
+        [("sodium hypochlorite", 50, "ml"), ("ammonia", 50, "ml")],
+        ["[DANGER] sodium hypochlorite + ammonia: chloramine gas"],
+    )
+    assert not outcome.succeeded
+    assert "chloramine" in outcome.product
+    assert "NOT RUN" in outcome.verdict
+
+
+def test_bleach_and_acid_is_identified_as_chlorine():
+    from mcp_lab.reactions import predict
+
+    outcome = predict(
+        [("sodium hypochlorite", 50, "ml"), ("hydrochloric acid", 50, "ml")],
+        ["[DANGER] hypochlorite with acid releases chlorine"],
+    )
+    assert not outcome.succeeded and "chlorine" in outcome.product
+
+
+def test_a_coloured_salt_in_water_reports_a_solution():
+    from mcp_lab.reactions import predict
+
+    outcome = predict([("copper(II) sulfate", 40, "g"), ("distilled water", 200, "ml")], [])
+    assert outcome.succeeded and "solution" in outcome.product
