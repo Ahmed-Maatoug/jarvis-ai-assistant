@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any
 
@@ -27,6 +28,7 @@ class Env(BaseSettings):
     WHATSAPP_PHONE_ID: str = ""
     WHATSAPP_ACCESS_TOKEN: str = ""
     WHATSAPP_VERIFY_TOKEN: str = ""
+    WHATSAPP_TO: str = ""
 
 
 class ProviderConfig(BaseModel):
@@ -186,8 +188,25 @@ def _load_yaml(path: Path) -> dict[str, Any]:
         return yaml.safe_load(f) or {}
 
 
+def _export(env: Env) -> None:
+    """Put the .env values where subprocesses can see them.
+
+    pydantic-settings reads .env into this object and stops there, but MCP
+    servers are separate processes that inherit os.environ — so a token sitting
+    in .env was invisible to the server that needed it, and the server reported
+    itself unconfigured while the file said otherwise.
+
+    A real environment variable still wins: pydantic already resolved that
+    precedence, and anything already set is left alone.
+    """
+    for name, value in env.model_dump().items():
+        if isinstance(value, str) and value and not os.environ.get(name):
+            os.environ[name] = value
+
+
 def load() -> tuple[Env, JarvisConfig, SafetyConfig]:
     env = Env()
+    _export(env)
     cfg_path = Path(env.JARVIS_CONFIG)
     safety_path = Path(env.JARVIS_SAFETY_CONFIG)
     if not cfg_path.exists():

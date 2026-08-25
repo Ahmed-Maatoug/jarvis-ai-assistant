@@ -101,6 +101,12 @@ _TOOL_META: dict[str, dict[str, object]] = {
     "known_devices": {"risk": "low", "requires_confirmation": False},
     "scan_host": {"risk": "low", "requires_confirmation": False},
     "network_status": {"risk": "low", "requires_confirmation": False},
+    # Messaging leaves the machine and lands on someone's phone. A message
+    # cannot be unsent, so both send tools ask first.
+    "send_message": {"risk": "medium", "requires_confirmation": True},
+    "notify_me": {"risk": "medium", "requires_confirmation": True},
+    "read_discord": {"risk": "low", "requires_confirmation": False},
+    "messaging_status": {"risk": "low", "requires_confirmation": False},
 }
 
 

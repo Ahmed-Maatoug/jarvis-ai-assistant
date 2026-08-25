@@ -42,7 +42,10 @@ apps/
   pwa/          React PWA (Phase 2+)
 services/
   mcp-pc-control/   MCP server: shell, open, screenshot
-  (mcp-filesystem, mcp-memory, mcp-home-assistant, ...  added phase by phase)
+  mcp-filesystem/   scoped file access; roots.py is the whole security model
+  mcp-network-scan/ house survey -> data/devices.yaml
+  mcp-messaging/    Discord + WhatsApp, so Jarvis can reach you off-machine
+  (one directory per capability; see CLAUDE.md for adding another)
 packages/
   shared-py/    pydantic models shared across Python apps
 config/

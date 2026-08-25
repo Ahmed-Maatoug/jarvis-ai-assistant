@@ -29,15 +29,11 @@ members = [
     "services/mcp-filesystem",
     "services/mcp-network-scan",
     "services/mcp-chemicals",
+    "services/mcp-messaging",
     "packages/shared-py",
 ]
-# Additional MCP servers added in later phases:
-#   services/mcp-filesystem       (Phase 3)
-#   services/mcp-home-assistant   (Phase 4)
-#   services/mcp-network-scan     (Phase 4)
-#   services/mcp-browser          (Phase 5)
-#   services/mcp-coder            (Phase 5)
-#   services/mcp-messaging        (Phase 6)
+# Still to come:
+#   services/mcp-memory           (Phase 3)
 
 [tool.uv.sources]
 jarvis-shared = { workspace = true }
