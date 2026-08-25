@@ -48,9 +48,9 @@ class Pose:
     head: float = 0.0            # head relative to the neck
 
     l_shoulder: float = 8.0
-    l_elbow: float = 6.0
+    l_elbow: float = -10.0
     r_shoulder: float = -8.0
-    r_elbow: float = -6.0
+    r_elbow: float = 10.0
 
     l_hip: float = 4.0
     l_knee: float = 2.0
@@ -76,31 +76,47 @@ class Pose:
 # has no face and no clothes, so silhouette is the only thing carrying meaning,
 # and a timid gesture reads as no gesture at all.
 POSES: dict[str, Pose] = {
-    "idle": Pose("idle"),
-    "talk": Pose("talk", l_shoulder=26, l_elbow=52, r_shoulder=-20, r_elbow=-38, head=-3),
-    "point": Pose("point", r_shoulder=-96, r_elbow=-6, l_shoulder=12, l_elbow=14, lean=4),
-    "wave": Pose("wave", r_shoulder=-142, r_elbow=-34, l_shoulder=10, l_elbow=12, head=-6),
-    "think": Pose("think", r_shoulder=-64, r_elbow=-118, l_shoulder=16, l_elbow=40, head=10, lean=-5),
-    "cheer": Pose("cheer", l_shoulder=156, l_elbow=18, r_shoulder=-156, r_elbow=-18, head=-10, lift=4),
-    "shrug": Pose("shrug", l_shoulder=52, l_elbow=76, r_shoulder=-52, r_elbow=-76, head=6),
-    # Arms swing less than legs and keep a constant outward elbow bend. A
-    # symmetric swing sends the forward arm straight through the torso,
-    # which is the one thing that makes a walk read as broken.
-    "walk_a": Pose("walk_a", l_shoulder=24, l_elbow=22, r_shoulder=-18, r_elbow=-22,
+    # Elbow angles take the OPPOSITE sign to their shoulder. Angles compound
+    # down a limb, so a same-sign elbow does not bend the arm — it splays it
+    # further out and down, which is why the first version's arms read as
+    # broken sticks rather than limbs. Opposite signs fold the forearm back
+    # toward the body, which is what an arm actually does.
+    "idle": Pose("idle", l_shoulder=9, l_elbow=-14, r_shoulder=-9, r_elbow=14),
+    "talk": Pose("talk", l_shoulder=30, l_elbow=-58, r_shoulder=-22, r_elbow=44, head=-3),
+    "talk_open": Pose("talk_open", l_shoulder=46, l_elbow=-34, r_shoulder=-40, r_elbow=30, head=-2),
+    "talk_low": Pose("talk_low", l_shoulder=18, l_elbow=-40, r_shoulder=-14, r_elbow=32, head=2),
+    "point": Pose("point", r_shoulder=-88, r_elbow=10, l_shoulder=14, l_elbow=-22, lean=4),
+    "present": Pose("present", r_shoulder=-62, r_elbow=28, l_shoulder=40, l_elbow=-30, head=-4),
+    "wave": Pose("wave", r_shoulder=-134, r_elbow=30, l_shoulder=12, l_elbow=-18, head=-6),
+    "think": Pose("think", r_shoulder=-40, r_elbow=118, l_shoulder=18, l_elbow=-44, head=10, lean=-5),
+    "cheer": Pose("cheer", l_shoulder=150, l_elbow=-22, r_shoulder=-150, r_elbow=22, head=-10, lift=4),
+    "shrug": Pose("shrug", l_shoulder=56, l_elbow=-72, r_shoulder=-56, r_elbow=72, head=6),
+    "listen": Pose("listen", l_shoulder=14, l_elbow=-30, r_shoulder=-12, r_elbow=26, head=4),
+    "arms_crossed": Pose("arms_crossed", l_shoulder=44, l_elbow=-104, r_shoulder=-44,
+                         r_elbow=104, head=2),
+    # Arms swing less than legs and keep an outward elbow bend, so the forward
+    # arm never passes through the torso.
+    "walk_a": Pose("walk_a", l_shoulder=24, l_elbow=-26, r_shoulder=-18, r_elbow=26,
                    l_hip=-30, l_knee=10, r_hip=30, r_knee=32, lean=5),
-    "walk_b": Pose("walk_b", l_shoulder=-18, l_elbow=22, r_shoulder=24, r_elbow=-22,
+    "walk_b": Pose("walk_b", l_shoulder=-18, l_elbow=-26, r_shoulder=24, r_elbow=26,
                    l_hip=30, l_knee=32, r_hip=-30, r_knee=10, lean=5),
-    "run_a": Pose("run_a", l_shoulder=52, l_elbow=74, r_shoulder=-40, r_elbow=-74,
+    "run_a": Pose("run_a", l_shoulder=52, l_elbow=-78, r_shoulder=-40, r_elbow=78,
                   l_hip=-52, l_knee=22, r_hip=48, r_knee=86, lean=16, lift=3),
-    "run_b": Pose("run_b", l_shoulder=-40, l_elbow=74, r_shoulder=52, r_elbow=-74,
+    "run_b": Pose("run_b", l_shoulder=-40, l_elbow=-78, r_shoulder=52, r_elbow=78,
                   l_hip=48, l_knee=86, r_hip=-52, r_knee=22, lean=16, lift=3),
-    "jump": Pose("jump", l_shoulder=140, l_elbow=24, r_shoulder=-140, r_elbow=-24,
+    "jump": Pose("jump", l_shoulder=138, l_elbow=-28, r_shoulder=-138, r_elbow=28,
                  l_hip=-24, l_knee=64, r_hip=24, r_knee=64, lift=26),
     "crouch": Pose("crouch", l_hip=-46, l_knee=96, r_hip=46, r_knee=96,
-                   l_shoulder=30, l_elbow=44, r_shoulder=-30, r_elbow=-44, crouch=22, lean=12),
-    "fall": Pose("fall", lean=64, l_shoulder=118, l_elbow=40, r_shoulder=-128, r_elbow=-52,
+                   l_shoulder=32, l_elbow=-50, r_shoulder=-32, r_elbow=50, crouch=22, lean=12),
+    "fall": Pose("fall", lean=64, l_shoulder=116, l_elbow=-44, r_shoulder=-126, r_elbow=56,
                  l_hip=-38, l_knee=48, r_hip=30, r_knee=24, head=-18),
 }
+
+# Gestures a narrator cycles through while speaking. One held pose for ten
+# minutes is the thing that makes a talking figure look mechanical, and most
+# written beats match no motion keyword at all, so this is what most of a real
+# film actually uses.
+TALKING_GESTURES = ("talk", "talk_open", "present", "talk_low", "point", "shrug", "think")
 
 
 def ease_in_out(t: float) -> float:

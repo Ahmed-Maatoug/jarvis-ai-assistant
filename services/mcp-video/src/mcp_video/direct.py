@@ -24,7 +24,7 @@ import math
 from dataclasses import dataclass, field
 
 from .render import Prop
-from .rig import POSES, Pose, alive, blend, cycle, ease_in_out, talking
+from .rig import POSES, TALKING_GESTURES, Pose, alive, blend, cycle, ease_in_out, talking
 from .script import Scene
 
 # How close the camera sits, as a figure scale and a vertical anchor.
@@ -146,6 +146,13 @@ def direct(scene: Scene, seconds: float, production: Production,
         staged = stage_fn(beat, None)
         production.theme = staged.theme
 
+        # Most written beats name no action, so a keyword-only pipeline holds
+        # one talking pose for the whole film. When nothing specific is asked
+        # for, rotate through the speaking gestures instead — varied delivery
+        # is what a narrator actually looks like.
+        if staged.pose == "talk":
+            staged.pose = TALKING_GESTURES[production.shot_index % len(TALKING_GESTURES)]
+
         framing = _pick_framing(production.shot_index, staged.pose,
                                 bool(scene.on_screen_text) and i == 0)
         production.shot_index += 1
@@ -181,10 +188,10 @@ def direct(scene: Scene, seconds: float, production: Production,
 
 def pose_for(shot: Shot, figure: Figure, t: float, loudness: float) -> Pose:
     """The pose of one figure partway through a shot."""
-    if not figure.speaking and shot.stance in ("talk", "point", "think"):
+    if not figure.speaking and shot.stance not in ("walk", "run"):
         # A listener should not be gesturing as though they were talking.
-        base = blend(POSES["idle"], POSES["shrug"], 0.18)
-        return alive(base, t, energy=0.6)
+        # A listener stands and attends rather than gesturing.
+        return alive(POSES["listen"], t, energy=0.55)
 
     if shot.stance == "walk":
         pose = cycle(POSES["walk_a"], POSES["walk_b"], t * 3.1)
@@ -195,7 +202,7 @@ def pose_for(shot: Shot, figure: Figure, t: float, loudness: float) -> Pose:
         pose = blend(POSES["idle"], target, min(1.0, t / 0.5))
 
     pose = alive(pose, t, energy=1.0)
-    if figure.speaking and shot.stance in ("talk", "point", "think", "idle"):
+    if figure.speaking and shot.stance not in ("walk", "run", "jump", "fall"):
         pose = talking(pose, t, loudness)
     return pose
 

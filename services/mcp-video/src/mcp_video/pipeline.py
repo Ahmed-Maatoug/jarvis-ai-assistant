@@ -81,6 +81,14 @@ _PROP_WORDS = {
     "sign": ("sign", "signpost", "board", "notice"),
     "box": ("box", "crate", "block", "cube", "card"),
 }
+# Default scenery per theme, so no scene is bare.
+_AMBIENT = {
+    "night": ("rock", "rock", "tree"),
+    "day": ("tree", "tree", "building"),
+    "sunset": ("rock", "tree", "rock"),
+    "void": ("box", "box", "box"),
+}
+
 _PUSH_WORDS = ("closer", "push in", "zoom in", "close up", "tightens")
 _PULL_WORDS = ("pulls back", "drifts back", "zoom out", "wide", "shrinks", "away")
 
@@ -111,11 +119,16 @@ def stage(beat: str, previous: Staging | None = None) -> Staging:
     s = Staging(theme=_match(beat, _THEME_WORDS) or base,
                 pose=_match(beat, _POSE_WORDS) or "talk")
 
-    if (prop := _match(beat, _PROP_WORDS)) is not None:
-        s.props = [
-            Prop(kind=prop, x=260, scale=1.0, depth=1.5),
-            Prop(kind=prop, x=1500, scale=0.8, depth=2.1),
-        ]
+    # Named props win; otherwise the theme supplies scenery. Only dressing
+    # the scenes that happen to say "tree" left most of a film standing on an
+    # empty plain, which reads as unfinished rather than minimal.
+    named = _match(beat, _PROP_WORDS)
+    kinds = [named] * 3 if named else _AMBIENT.get(s.theme, ("rock", "rock", "tree"))
+    s.props = [
+        Prop(kind=kinds[0], x=180, scale=0.9, depth=1.6),
+        Prop(kind=kinds[1], x=1180, scale=1.1, depth=2.2),
+        Prop(kind=kinds[2], x=1720, scale=0.75, depth=2.8),
+    ]
 
     lowered = beat.lower()
     if any(w in lowered for w in _PUSH_WORDS):
