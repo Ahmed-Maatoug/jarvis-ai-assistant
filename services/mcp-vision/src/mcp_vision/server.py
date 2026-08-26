@@ -30,6 +30,8 @@ from .camera import (
     DetectorUnavailable,
     annotate,
     capture,
+    load_embeddings,
+    resolution_of,
     crop,
     detect_faces,
     embed,
@@ -239,6 +241,23 @@ async def call_tool(name: str, arguments: dict) -> list:
             ),
             "Face models: ready." if ok else f"Face models: {why}",
         ]
+        if found:
+            # Report what a frame actually measures rather than what was asked
+            # for: a camera will accept a mode it cannot deliver and quietly
+            # hand back a smaller one.
+            try:
+                frame = await asyncio.to_thread(capture, found[0])
+                width, height = resolution_of(frame)
+                lines.append(f"Capturing at {width}x{height}.")
+                if width < 1280:
+                    lines.append(
+                        "  Below 720p a face further than about two metres is "
+                        "too small to identify."
+                    )
+            except CameraUnavailable as exc:
+                lines.append(f"Could not read a frame: {exc}")
+        known = load_embeddings()
+        lines.append("Enrolled faces: " + (", ".join(known) if known else "none yet"))
         return [TextContent(type="text", text="\n".join(lines))]
 
     return [TextContent(type="text", text=f"[unknown tool: {name}]")]

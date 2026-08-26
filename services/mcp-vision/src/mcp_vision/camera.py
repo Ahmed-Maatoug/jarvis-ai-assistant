@@ -62,19 +62,63 @@ class Face:
         return self.w * self.h
 
 
-def _open(index: int):
+#: What to ask the camera for. Left at the driver default a webcam hands back
+#: 640x480, which for face work is the difference between recognising someone
+#: across the room and only when they lean in — a face needs roughly 100px
+#: across to identify, and at 480p that runs out at about two metres.
+#:
+#: Overridable because the right answer is per-camera: measured on the LifeCam
+#: HD-3000, 1280x720 is its native ceiling and runs at the same 15.5fps as
+#: 640x480, so the extra pixels are free. MJPG was measured too and changed
+#: nothing on this hardware, so the format is left alone.
+FALLBACK_RESOLUTION = (1280, 720)
+
+
+def default_resolution() -> tuple[int, int]:
+    """The mode to request, read when it is needed rather than at import.
+
+    Core exports .env into the environment as it starts, which can land after
+    this module is first imported; reading at call time means a configured
+    value is never missed because of import order.
+    """
+    try:
+        width = int(os.environ.get("JARVIS_CAMERA_WIDTH") or 0)
+        height = int(os.environ.get("JARVIS_CAMERA_HEIGHT") or 0)
+    except ValueError:
+        return FALLBACK_RESOLUTION
+    if width > 0 and height > 0:
+        return width, height
+    return FALLBACK_RESOLUTION
+
+
+def _open(index: int, width: int = 0, height: int = 0):
     # CAP_DSHOW avoids the multi-second MSMF initialisation stall on Windows,
     # but is not always able to capture by index — fall back rather than fail.
     backends = [cv2.CAP_DSHOW, cv2.CAP_ANY] if os.name == "nt" else [cv2.CAP_ANY]
     for backend in backends:
         cap = cv2.VideoCapture(index, backend)
         if cap.isOpened():
+            # Before the first read, never after: changing resolution mid-stream
+            # crashes the MSMF backend outright.
+            want_w, want_h = default_resolution()
+            cap.set(cv2.CAP_PROP_FRAME_WIDTH, width or want_w)
+            cap.set(cv2.CAP_PROP_FRAME_HEIGHT, height or want_h)
             return cap
         cap.release()
     raise CameraUnavailable(
         f"could not open camera {index}. It may be in use by another application, "
         "or blocked by Windows camera privacy settings."
     )
+
+
+def resolution_of(frame) -> tuple[int, int]:
+    """Width and height of a captured frame.
+
+    Read from the frame rather than asked of the driver: a camera will happily
+    accept a mode it cannot deliver and quietly hand back a smaller one.
+    """
+    height, width = frame.shape[:2]
+    return width, height
 
 
 def capture(index: int = 0):

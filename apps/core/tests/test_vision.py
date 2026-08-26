@@ -129,3 +129,45 @@ def test_crop_stays_inside_the_frame():
 
 def test_face_area():
     assert C.Face(x=0, y=0, w=4, h=5, score=1.0, row=np.zeros(15)).area == 20
+
+
+# ------------------------------------------------------------- resolution
+
+# The camera was capturing at the driver default of 640x480 while the tools
+# claimed to do face recognition. A face needs roughly 100px across to
+# identify, so 480p ran out at about two metres — close enough to look broken.
+
+
+def test_the_requested_mode_is_720p_by_default(monkeypatch):
+    monkeypatch.delenv("JARVIS_CAMERA_WIDTH", raising=False)
+    monkeypatch.delenv("JARVIS_CAMERA_HEIGHT", raising=False)
+    assert C.default_resolution() == (1280, 720)
+
+
+def test_a_configured_mode_is_honoured(monkeypatch):
+    monkeypatch.setenv("JARVIS_CAMERA_WIDTH", "1920")
+    monkeypatch.setenv("JARVIS_CAMERA_HEIGHT", "1080")
+    assert C.default_resolution() == (1920, 1080)
+
+
+@pytest.mark.parametrize(
+    "width,height",
+    [("0", "0"), ("", ""), ("nonsense", "720"), ("1280", "")],
+)
+def test_a_broken_setting_falls_back_rather_than_crashing(monkeypatch, width, height):
+    # A typo in .env should not stop the camera working entirely.
+    monkeypatch.setenv("JARVIS_CAMERA_WIDTH", width)
+    monkeypatch.setenv("JARVIS_CAMERA_HEIGHT", height)
+    assert C.default_resolution() == C.FALLBACK_RESOLUTION
+
+
+def test_resolution_is_measured_from_the_frame():
+    # Asking the driver is not the same as asking the picture: a camera will
+    # accept a mode it cannot deliver and hand back something smaller.
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+    assert C.resolution_of(frame) == (1280, 720)
+
+
+def test_a_downgraded_frame_reports_its_real_size():
+    frame = np.zeros((480, 640, 3), dtype=np.uint8)
+    assert C.resolution_of(frame) == (640, 480)
