@@ -4,6 +4,12 @@ version = "0.1.0"
 description = "Jarvis on Discord: voice channel and text channel"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+# Voice receive is unavailable on Discord right now, whichever version
+    # we pick. 2.8 connects but its SinkEventRouter wants __sink_listeners__
+    # that no Sink in the release provides, and it warns that reception is
+    # broken pending DAVE (end-to-end encryption) support. 2.6.1 has a
+    # coherent receive implementation but can no longer open a voice
+    # websocket at all. So: 2.8, which can at least join and speak.
     "py-cord[voice]>=2.8",
     "jarvis-core",
     "jarvis-voice",

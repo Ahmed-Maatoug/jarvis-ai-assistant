@@ -60,6 +60,7 @@ class Jarvis(discord.Bot):
         self._stop = asyncio.Event()
         self._pump: asyncio.Task | None = None
         self._speaking = asyncio.Lock()
+        self.can_hear = False
         self._add_commands()
 
     # ------------------------------------------------------------- lifecycle
@@ -116,8 +117,17 @@ class Jarvis(discord.Bot):
                 )
                 return
             await ctx.defer()
-            await self.enter(ctx.guild, state.channel)
-            await ctx.respond(f"Listening in **{state.channel.name}**. Just talk.")
+            hearing = await self.enter(ctx.guild, state.channel)
+            if hearing:
+                await ctx.respond(f"Listening in **{state.channel.name}**. Just talk.")
+            else:
+                await ctx.respond(
+                    f"In **{state.channel.name}** and I can speak here, but I cannot "
+                    "hear yet — Discord's end-to-end encryption broke voice reception "
+                    "for bots and the library has not caught up.\n"
+                    "Use `/ask`, the wake word at the PC, or the console, and I will "
+                    "answer out loud in this channel."
+                )
 
         @self.slash_command(name="leave", description="Send Jarvis away")
         async def leave(ctx: discord.ApplicationContext) -> None:
@@ -142,19 +152,40 @@ class Jarvis(discord.Bot):
             )
             return
 
-        await self.enter(message.guild, state.channel)
-        await message.channel.send(f"Listening in **{state.channel.name}**. Just talk.")
+        hearing = await self.enter(message.guild, state.channel)
+        await message.channel.send(
+            f"Listening in **{state.channel.name}**. Just talk."
+            if hearing
+            else f"In **{state.channel.name}**. I can speak but not hear — use `/ask`."
+        )
 
-    async def enter(self, guild, channel) -> None:
-        """Join a voice channel and start listening to it."""
+    async def enter(self, guild, channel) -> bool:
+        """Join a voice channel, and listen to it if Discord still allows that.
+
+        Returns whether hearing actually started. Speaking works either way, so
+        a failure to listen is not a failure to join — Jarvis sits in the
+        channel and talks, and the words come from somewhere else.
+        """
         await self.leave_voice(guild)
         voice = await channel.connect(timeout=45)
-        sink = Utterances()
         self._stop = asyncio.Event()
-        voice.start_listening(sink)
+
+        sink = Utterances()
+        try:
+            voice.start_listening(sink)
+        except Exception as exc:  # noqa: BLE001
+            # Voice reception is broken upstream pending DAVE support, and the
+            # symptom is an AttributeError from deep inside the router rather
+            # than anything catchable by type.
+            log.warning("cannot listen in this channel: %s", exc)
+            self.can_hear = False
+            return False
+
+        self.can_hear = True
         self._pump = asyncio.create_task(
             pump(sink, lambda uid, pcm: self.on_utterance(voice, uid, pcm), self._stop)
         )
+        return True
 
     async def leave_voice(self, guild: discord.Guild | None) -> None:
         self._stop.set()
