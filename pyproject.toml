@@ -9,6 +9,7 @@ members = [
     "apps/core",
     "apps/voice",
     "apps/hotkey",
+    "apps/discord",
     "services/mcp-pc-control",
     "services/mcp-memory",
     "services/mcp-tasks",
@@ -40,6 +41,7 @@ jarvis-shared = { workspace = true }
 jarvis-core = { workspace = true }
 jarvis-voice = { workspace = true }
 jarvis-hotkey = { workspace = true }
+jarvis-discord = { workspace = true }
 mcp-pc-control = { workspace = true }
 mcp-memory = { workspace = true }
 mcp-tasks = { workspace = true }
