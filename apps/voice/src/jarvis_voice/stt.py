@@ -35,6 +35,13 @@ class CoreSTT:
         return buffer.getvalue()
 
     async def transcribe(self, audio_int16: np.ndarray, sample_rate: int = 16000) -> tuple[str, str]:
+        text, language, _ = await self.transcribe_full(audio_int16, sample_rate)
+        return text, language
+
+    async def transcribe_full(
+        self, audio_int16: np.ndarray, sample_rate: int = 16000
+    ) -> tuple[str, str, str]:
+        """Words, language, and who said them when the voice was recognised."""
         import httpx
 
         async with httpx.AsyncClient(timeout=120.0) as client:
@@ -44,7 +51,11 @@ class CoreSTT:
             )
             response.raise_for_status()
             data = response.json()
-        return (data.get("text") or "").strip(), (data.get("language") or "en")
+        return (
+            (data.get("text") or "").strip(),
+            (data.get("language") or "en"),
+            (data.get("speaker") or ""),
+        )
 
 
 class WhisperSTT:

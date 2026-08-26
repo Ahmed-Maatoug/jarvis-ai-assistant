@@ -91,6 +91,7 @@ class TTSConfig(BaseModel):
     # Empty = best native voice per language. Set to andrew/brian/william for
     # one voice identity across every language.
     consistent_voice: str = ""
+    expressive: bool = True
     # Timbre shaping applied after synthesis. Left as a plain dict because the
     # shape belongs to voice/character.py, which owns what the knobs mean.
     character: dict | None = None

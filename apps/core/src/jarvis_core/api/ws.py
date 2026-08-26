@@ -207,6 +207,24 @@ class AudioStreamer:
             await asyncio.gather(*self._tasks, return_exceptions=True)
 
 
+
+async def _say(ws, clients, wants_audio: bool, locale: str, message: str) -> None:
+    """Answer without going near the model.
+
+    Used when the decision has already been made — a refusal, or a question put
+    to Ahmed about somebody else's request. Sending it through the orchestrator
+    would mean paying for a turn to say a sentence we already have, and would
+    give the model a chance to talk itself out of the refusal.
+    """
+    await clients.broadcast({"type": "text_delta", "text": message})
+    if wants_audio:
+        streamer = AudioStreamer(clients.audio_target(ws) or ws, locale)
+        streamer.feed(message)
+        await streamer.finish()
+    await ws.send_json({"type": "final", "text": message,
+                        "input_tokens": 0, "output_tokens": 0})
+
+
 @router.websocket("/ws")
 async def ws_endpoint(ws: WebSocket) -> None:
     await ws.accept()
@@ -218,6 +236,8 @@ async def ws_endpoint(ws: WebSocket) -> None:
     # Held in a dict so the barge_in branch can reach the streamer created by
     # the in-flight user_text turn.
     streamer_ref: dict[str, AudioStreamer | None] = {"s": None}
+    # A request from somebody other than Ahmed, waiting on his yes or no.
+    pending_request: dict[str, Any] = {}
 
     # Background results arrive unprompted, so they're pushed on the same
     # socket and spoken with the same voice as a normal reply.
@@ -267,6 +287,47 @@ async def ws_endpoint(ws: WebSocket) -> None:
             elif mtype == "user_text":
                 text = msg.get("text", "")
                 locale = msg.get("locale", locale)
+
+                # Who actually said this, when the microphone could tell. The
+                # console and the phone do not know, and that is fine: an
+                # unattributed request is treated as Ahmed's, because that is
+                # who is holding the device.
+                said_by = str(msg.get("said_by") or "").strip()
+                from ..persona import user_name
+                from ..safety.authority import Request, Verdict, judge, read_answer
+
+                owner = (user_name(orch.memory_db) or "").strip()
+                is_owner = not said_by or said_by.lower() == owner.lower()
+
+                # Ahmed answering a question he was asked about somebody else.
+                if is_owner and pending_request:
+                    answer = read_answer(text)
+                    if answer is not None:
+                        held = pending_request.pop("request")
+                        pending_request.clear()
+                        if not answer:
+                            await _say(ws, clients, wants_audio, locale,
+                                       "Understood, I have left it.")
+                            continue
+                        text = held.text  # carry on with what they asked for
+
+                elif not is_owner:
+                    verdict, reason = judge(
+                        Request(text=text, user_id=0, display_name=said_by, is_owner=False)
+                    )
+                    if verdict is Verdict.REFUSE:
+                        await _say(ws, clients, wants_audio, locale, reason)
+                        continue
+                    if verdict is Verdict.ASK_OWNER:
+                        pending_request["request"] = Request(
+                            text=text, user_id=0, display_name=said_by, is_owner=False
+                        )
+                        await _say(
+                            ws, clients, wants_audio, locale,
+                            f"{said_by} asked me to {text.rstrip('.')}. "
+                            "Ahmed, should I go ahead?",
+                        )
+                        continue
                 # Audio is synthesized for whichever surface should speak, which
                 # may not be the one that asked — you talk to your phone and the
                 # TV answers.

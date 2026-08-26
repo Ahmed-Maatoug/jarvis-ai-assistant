@@ -161,12 +161,14 @@ class SpeechSynth:
         rate: str = "+4%",
         pitch: str = "-2Hz",
         volume: str = "+0%",
+        expressive: bool = True,
         consistent_voice: str = "",
         character: "VoiceCharacter | None" = None,
     ) -> None:
         self.rate = rate
         self.pitch = pitch
         self.volume = volume
+        self.expressive = expressive
         self.consistent_voice = consistent_voice
         self.character = character or VoiceCharacter()
         self._ok: bool | None = None
@@ -210,20 +212,32 @@ class SpeechSynth:
         # makes the second use instant, which is most of what fast-path replies
         # say. Long text is not cached: it rarely repeats and would just evict
         # the phrases that do.
-        key = (locale, text)
+        key = (locale, text)  # mood is a function of text, so it needs no key of its own
         if len(text) <= _CACHE_MAX_CHARS and (hit := self._cache.get(key)) is not None:
             self._cache.move_to_end(key)
             return hit
 
         import edge_tts
 
+        # How this sentence wants to be said, on top of the baseline. Small
+        # deltas — enough that he stops sounding like a page being read, not
+        # enough that he stops sounding like himself.
+        from .expression import for_sentence
+
+        feeling = for_sentence(text) if self.expressive else None
+        rate, pitch, volume = (
+            feeling.merged(self.rate, self.pitch, self.volume)
+            if feeling
+            else (self.rate, self.pitch, self.volume)
+        )
+
         try:
             comm = edge_tts.Communicate(
                 text,
                 voice_for(locale, self.consistent_voice),
-                rate=self.rate,
-                pitch=self.pitch,
-                volume=self.volume,
+                rate=rate,
+                pitch=pitch,
+                volume=volume,
             )
             buf = bytearray()
             async for chunk in comm.stream():

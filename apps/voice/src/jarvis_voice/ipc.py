@@ -26,9 +26,16 @@ class CoreClient:
             await self._ws.close()
             self._ws = None
 
-    async def send_user(self, text: str, locale: str = "en") -> AsyncIterator[dict[str, Any]]:
+    async def send_user(
+        self, text: str, locale: str = "en", said_by: str = ""
+    ) -> AsyncIterator[dict[str, Any]]:
         assert self._ws is not None, "connect() first"
-        await self._ws.send(json.dumps({"type": "user_text", "text": text, "locale": locale}))
+        payload = {"type": "user_text", "text": text, "locale": locale}
+        if said_by:
+            # Only sent when the voice was actually recognised. Absent means
+            # "whoever is holding the device", which core treats as Ahmed.
+            payload["said_by"] = said_by
+        await self._ws.send(json.dumps(payload))
         async for raw in self._ws:
             msg = json.loads(raw)
             yield msg

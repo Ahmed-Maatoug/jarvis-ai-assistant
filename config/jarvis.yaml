@@ -84,11 +84,19 @@ voice:
     voice: config/voices/en_US-lessac-medium.onnx
     # Speak each sentence as it streams instead of waiting for the full reply.
     stream_sentences: true
-    # Leave empty for the best native voice per language (Italian sounds Italian,
-    # but the voice identity changes). Set to andrew / brian / william for one
-    # multilingual voice everywhere - same Jarvis in every language, at the cost
-    # of the British accent. Microsoft ships no British multilingual male voice.
-    consistent_voice: ""
+    # Pinned. Left empty, the voice follows whatever language Whisper thinks it
+    # heard — and Whisper labels short English clips as Norwegian Nynorsk at 30%
+    # confidence, so Jarvis changed voice mid-conversation for no reason a
+    # listener could see. He is one person now, whatever language he is handed.
+    #
+    # The cost: Microsoft ships no British multilingual male voice, so other
+    # languages are spoken with a British mouth. For Jarvis that is arguably
+    # correct. Set to andrew / brian / william for native multilingual instead.
+    consistent_voice: en-GB-RyanNeural
+    # Vary rate and pitch per sentence from its content — slower and lower for
+    # trouble, a lift for a question, brisker for something that wants acting
+    # on. Bounded so he never stops sounding like himself.
+    expressive: true
 
 session:
   rolling_window_turns: 12

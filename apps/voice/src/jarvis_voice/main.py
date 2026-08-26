@@ -77,7 +77,7 @@ class VoiceLoop:
 
     async def _handle_utterance(self, audio: np.ndarray) -> None:
         try:
-            text, lang = await self.stt.transcribe(audio)
+            text, lang, said_by = await self.stt.transcribe_full(audio)
         except Exception as exc:  # noqa: BLE001
             # A failed transcription must not end the listener. Before this,
             # one bad utterance killed the process and honcho took the whole
@@ -87,7 +87,7 @@ class VoiceLoop:
         if not text.strip():
             print("[you] (nothing heard)", flush=True)
             return
-        print(f"[you] ({lang}) {text}", flush=True)
+        print(f"[{said_by or 'you'}] ({lang}) {text}", flush=True)
 
         # Answer in the language the user spoke.
         self.speech.locale = lang
@@ -95,7 +95,7 @@ class VoiceLoop:
         await self.core.connect()
         try:
             spoken_any = False
-            async for msg in self.core.send_user(text, locale=lang):
+            async for msg in self.core.send_user(text, locale=lang, said_by=said_by):
                 mtype = msg.get("type")
                 if mtype == "text_delta":
                     delta = msg.get("text", "")

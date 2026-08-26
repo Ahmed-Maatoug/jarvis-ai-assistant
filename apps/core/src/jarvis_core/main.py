@@ -104,6 +104,7 @@ def build_app(env, cfg: JarvisConfig, safety: SafetyConfig) -> tuple[FastAPI, Or
         pitch=tts_cfg.edge_pitch,
         volume=tts_cfg.edge_volume,
         consistent_voice=tts_cfg.consistent_voice,
+        expressive=getattr(tts_cfg, "expressive", True),
         character=VoiceCharacter.from_config(getattr(tts_cfg, "character", None)),
     )
 
