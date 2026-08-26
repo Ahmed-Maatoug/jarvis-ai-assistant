@@ -25,6 +25,7 @@ class Env(BaseSettings):
     HA_TOKEN: str = ""
     DISCORD_TOKEN: str = ""
     DISCORD_OWNER_ID: str = ""
+    DISCORD_GUILD_ID: str = ""
     WHATSAPP_PHONE_ID: str = ""
     WHATSAPP_ACCESS_TOKEN: str = ""
     WHATSAPP_VERIFY_TOKEN: str = ""

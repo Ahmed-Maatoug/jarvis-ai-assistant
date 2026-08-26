@@ -107,6 +107,9 @@ _TOOL_META: dict[str, dict[str, object]] = {
     "notify_me": {"risk": "medium", "requires_confirmation": True},
     "read_discord": {"risk": "low", "requires_confirmation": False},
     "messaging_status": {"risk": "low", "requires_confirmation": False},
+    "discord_server": {"risk": "low", "requires_confirmation": False},
+    # Creates channels and roles on a real server other people can see.
+    "discord_build_server": {"risk": "high", "requires_confirmation": True},
 }
 
 

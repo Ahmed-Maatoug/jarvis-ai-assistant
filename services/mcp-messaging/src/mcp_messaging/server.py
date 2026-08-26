@@ -14,12 +14,14 @@ were expecting a message to arrive.
 from __future__ import annotations
 
 import asyncio
+import os
 
 import httpx
 from mcp.server import Server
 from mcp.server.stdio import stdio_server
 from mcp.types import TextContent, Tool
 
+from .guild import DiscordError, apply_layout, find_channel, guilds, overview
 from .channels import (
     SETUP,
     NotConfigured,
@@ -58,8 +60,9 @@ async def list_tools() -> list[Tool]:
                     "to": {
                         "type": "string",
                         "description": (
-                            "Optional override: a Discord channel id, or a WhatsApp "
-                            "number in international format without a plus."
+                            "Optional override: a Discord channel as #name or a raw "
+                            "id, or a WhatsApp number in international format "
+                            "without a plus."
                         ),
                     },
                 },
@@ -96,6 +99,24 @@ async def list_tools() -> list[Tool]:
             },
         ),
         Tool(
+            name="discord_server",
+            description=(
+                "What Ahmed's Discord server currently looks like: its categories, "
+                "channels and roles. Read-only."
+            ),
+            inputSchema={"type": "object", "properties": {}},
+        ),
+        Tool(
+            name="discord_build_server",
+            description=(
+                "Build out the Discord server structure — categories, channels and "
+                "roles for what Jarvis does.\n\n"
+                "Creates only what is missing and never deletes anything, so running "
+                "it again is safe and mostly a no-op."
+            ),
+            inputSchema={"type": "object", "properties": {}},
+        ),
+        Tool(
             name="messaging_status",
             description=(
                 "Which messaging channels are configured, who Jarvis is logged in "
@@ -110,6 +131,8 @@ def explain(exc: Exception) -> str:
     """Turn an API failure into something that says what to do next."""
     if isinstance(exc, NotConfigured):
         return f"NOT CONFIGURED: {exc}\n\nRun messaging_status for the setup steps."
+    if isinstance(exc, DiscordError):
+        return f"DISCORD: {exc}"
     if isinstance(exc, httpx.HTTPStatusError):
         code = exc.response.status_code
         if code in (401, 403):
@@ -130,9 +153,39 @@ def explain(exc: Exception) -> str:
     return f"FAILED: {exc}"
 
 
+async def _guild_id() -> str:
+    """The server to act on.
+
+    Configured explicitly when there is more than one; otherwise the only one
+    the bot is in, because making someone set a variable to pick from a list of
+    one is just friction.
+    """
+    configured = (os.environ.get("DISCORD_GUILD_ID") or "").strip()
+    if configured:
+        return configured
+    token = (os.environ.get("DISCORD_TOKEN") or "").strip()
+    if not token:
+        raise NotConfigured("missing DISCORD_TOKEN in .env")
+    found = await guilds(token)
+    if not found:
+        raise DiscordError("the bot is not in any server yet — invite it first")
+    if len(found) > 1:
+        names = ", ".join(f"{g['name']} ({g['id']})" for g in found)
+        raise DiscordError(f"several servers; set DISCORD_GUILD_ID to one of: {names}")
+    return found[0]["id"]
+
+
+async def _resolve(to: str) -> str:
+    """Turn '#notifications' into a channel id; leave a raw id alone."""
+    if not to.startswith("#"):
+        return to
+    token = (os.environ.get("DISCORD_TOKEN") or "").strip()
+    return await find_channel(token, await _guild_id(), to)
+
+
 async def _send_one(channel: str, text: str, to: str) -> str:
     if channel == "discord":
-        return await (discord_send(to, text) if to else discord_dm(text))
+        return await (discord_send(await _resolve(to), text) if to else discord_dm(text))
     return await whatsapp_send(text, to)
 
 
@@ -166,6 +219,36 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
         if not all(c.configured for c in channels):
             lines.extend(["", "Setup:", "", SETUP])
         return [TextContent(type="text", text="\n".join(lines))]
+
+    if name in ("discord_server", "discord_build_server"):
+        try:
+            token = (os.environ.get("DISCORD_TOKEN") or "").strip()
+            if not token:
+                raise NotConfigured("missing DISCORD_TOKEN in .env")
+            gid = await _guild_id()
+
+            if name == "discord_server":
+                info = await overview(token, gid)
+                lines = [
+                    f"{info['name']}  ({info['channel_count']} channels, "
+                    f"boost tier {info['boost_tier']})",
+                    "",
+                ]
+                for category, channels in info["tree"].items():
+                    lines.append(f"  {category}")
+                    lines.extend(f"    #{c}" for c in channels)
+                lines.extend(["", "roles: " + ", ".join(info["roles"])])
+                return [TextContent(type="text", text="\n".join(lines))]
+
+            actions = await apply_layout(token, gid)
+            if not actions:
+                return [TextContent(type="text", text="Already built — nothing to add.")]
+            return [TextContent(
+                type="text",
+                text=f"{len(actions)} change(s):\n" + "\n".join(actions),
+            )]
+        except Exception as exc:  # noqa: BLE001
+            return [TextContent(type="text", text=explain(exc))]
 
     if name in ("send_message", "notify_me"):
         text = str(arguments.get("text", "")).strip()
