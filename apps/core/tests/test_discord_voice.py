@@ -256,23 +256,16 @@ def test_the_sink_asks_for_decoded_audio_not_opus():
 # ------------------------------------------------------------------ DAVE
 
 
-def test_declining_dave_zeroes_the_advertised_version():
-    """DAVE encrypts the Opus payload under the transport encryption.
+def test_dave_is_not_declined():
+    """Declining DAVE gets the connection refused, not downgraded.
 
-    Packets decrypt and then decode to noise, because what is inside is still
-    ciphertext only the participants can open. Declaring 0 is how a client says
-    it cannot take part, and Discord downgrades the session.
+    Discord closes the voice websocket with 4017 when a client advertises
+    protocol version 0, and py-cord retries — which from the outside looks
+    exactly like the bot crashing and rejoining in a loop. So the advertised
+    version must be left alone.
     """
     import discord.voice.state as state
     from jarvis_discord.bot import decline_dave
 
-    decline_dave()
-    assert state.DAVE_PROTOCOL_VERSION == 0
-
-
-def test_declining_twice_is_harmless():
-    from jarvis_discord.bot import decline_dave
-
-    decline_dave()
-    # Already zero, so nothing left to patch.
     assert decline_dave() is False
+    assert state.DAVE_PROTOCOL_VERSION != 0
