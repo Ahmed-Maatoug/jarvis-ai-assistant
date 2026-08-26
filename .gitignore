@@ -64,3 +64,6 @@ data/videos/
 # Speaker recognition model (WeSpeaker ResNet34-LM)
 data/models/*.onnx
 data/voices/
+
+# selfdev worktrees
+.jarvis-work/
