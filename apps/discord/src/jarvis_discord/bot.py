@@ -282,7 +282,7 @@ class Jarvis(discord.Bot):
         """Ask core what was said."""
         async with httpx.AsyncClient(timeout=120.0) as client:
             response = await client.post(
-                f"{self.http_url}/stt",
+                f"{self.http_url}/api/stt",
                 files={"audio": ("speech.wav", to_wav(pcm), "audio/wav")},
             )
             response.raise_for_status()
@@ -394,7 +394,7 @@ class Jarvis(discord.Bot):
         try:
             async with httpx.AsyncClient(timeout=120.0) as client:
                 response = await client.post(
-                    f"{self.http_url}/tts", data={"text": text[:2000], "locale": "en"}
+                    f"{self.http_url}/api/tts", data={"text": text[:2000], "locale": "en"}
                 )
                 response.raise_for_status()
                 mp3 = response.content

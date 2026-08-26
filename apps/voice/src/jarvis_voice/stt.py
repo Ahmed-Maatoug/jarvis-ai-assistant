@@ -1,10 +1,50 @@
-"""Speech-to-text via faster-whisper. GPU by default, CPU fallback."""
+"""Speech-to-text.
 
-from __future__ import annotations
+Core owns the Whisper model and exposes it at /api/stt. This process asks it
+rather than loading its own, because there is one GPU with six gigabytes on it
+and large-v3 does not fit twice. When both processes loaded a copy the card
+filled, transcription stalled indefinitely, and the symptom was a wake word
+that fired and then nothing at all.
 
-from typing import Iterable
+WhisperSTT is kept for running the voice loop without core, which is how the
+audio pipeline gets tested in isolation.
+"""
+
+import io as _io
+import wave
 
 import numpy as np
+
+DEFAULT_CORE = "http://127.0.0.1:8765"
+
+
+class CoreSTT:
+    """Transcription by asking core, which holds the only model."""
+
+    def __init__(self, base_url: str = DEFAULT_CORE) -> None:
+        self.base_url = base_url.rstrip("/")
+
+    @staticmethod
+    def _wav(audio_int16: np.ndarray, sample_rate: int) -> bytes:
+        buffer = _io.BytesIO()
+        with wave.open(buffer, "wb") as out:
+            out.setnchannels(1)
+            out.setsampwidth(2)
+            out.setframerate(sample_rate)
+            out.writeframes(audio_int16.astype(np.int16).tobytes())
+        return buffer.getvalue()
+
+    async def transcribe(self, audio_int16: np.ndarray, sample_rate: int = 16000) -> tuple[str, str]:
+        import httpx
+
+        async with httpx.AsyncClient(timeout=120.0) as client:
+            response = await client.post(
+                f"{self.base_url}/api/stt",
+                files={"audio": ("speech.wav", self._wav(audio_int16, sample_rate), "audio/wav")},
+            )
+            response.raise_for_status()
+            data = response.json()
+        return (data.get("text") or "").strip(), (data.get("language") or "en")
 
 
 class WhisperSTT:

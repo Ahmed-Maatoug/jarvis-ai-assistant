@@ -25,7 +25,7 @@ import sounddevice as sd
 import yaml
 
 from .ipc import CoreClient
-from .stt import WhisperSTT
+from .stt import CoreSTT
 from .tts import build_pipeline
 from .vad import SileroVAD
 from .wake import WakeWordDetector
@@ -45,13 +45,10 @@ class VoiceLoop:
         self.cfg = cfg
         self.wake = WakeWordDetector(v["wake_word"]["model_path"], v["wake_word"]["threshold"])
         self.vad = SileroVAD(SAMPLE_RATE, v["vad"]["min_silence_ms"])
-        self.stt = WhisperSTT(
-            model=v["stt"]["model"],
-            device=v["stt"]["device"],
-            compute_type=v["stt"]["compute_type"],
-            cpu_fallback_model=v["stt"]["cpu_fallback_model"],
-            language=v["stt"]["language"],
-        )
+        # Core owns the only Whisper model. Loading a second copy filled the
+        # 6GB card and transcription stalled forever, which looked exactly like
+        # a wake word that fired and then hung.
+        self.stt = CoreSTT(core_url.replace("ws://", "http://").replace("wss://", "https://").removesuffix("/ws"))
         default_locale = cfg.get("i18n", {}).get("default_locale", "en")
         self.speech = build_pipeline(v["tts"], locale=default_locale)
         self.core = CoreClient(core_url)
@@ -80,7 +77,7 @@ class VoiceLoop:
 
     async def _handle_utterance(self, audio: np.ndarray) -> None:
         try:
-            text, lang = self.stt.transcribe(audio)
+            text, lang = await self.stt.transcribe(audio)
         except Exception as exc:  # noqa: BLE001
             # A failed transcription must not end the listener. Before this,
             # one bad utterance killed the process and honcho took the whole
