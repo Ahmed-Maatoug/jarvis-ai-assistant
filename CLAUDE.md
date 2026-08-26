@@ -28,7 +28,11 @@ Monorepo managed by `uv` (Python) + `pnpm` (JS). Root `pyproject.toml` lists mem
 
 - Bootstrap: `powershell -ExecutionPolicy Bypass -File scripts\install.ps1`
 - CLI test harness: `uv run --package jarvis-core jarvis-cli`
-- Full stack (core + voice + hotkey): `uv run --with honcho honcho start`
+- Full stack (core + voice + hotkey + discord): `uv run --with honcho honcho start`
+- **Stop it with `powershell -File scripts\stop.ps1` first, every time.** honcho on
+  Windows does not reap its process tree, so killing the supervisor leaves every
+  child alive and the next start produces a second full set — two Discord bots
+  answering, two voice loops speaking, two copies of Whisper filling the GPU.
 - Just core (API only): `uv run --package jarvis-core python -m jarvis_core.main`
 
 ## Testing
