@@ -60,3 +60,7 @@ data/models/
 # tokens for every site Jarvis signs into. Never version this.
 data/browser-profile/
 data/videos/
+
+# Speaker recognition model (WeSpeaker ResNet34-LM)
+data/models/*.onnx
+data/voices/

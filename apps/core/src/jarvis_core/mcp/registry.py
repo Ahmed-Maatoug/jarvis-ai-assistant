@@ -110,6 +110,11 @@ _TOOL_META: dict[str, dict[str, object]] = {
     "discord_server": {"risk": "low", "requires_confirmation": False},
     # Creates channels and roles on a real server other people can see.
     "discord_build_server": {"risk": "high", "requires_confirmation": True},
+    # Recording the room is not something to do without being asked for it.
+    "enroll_voice": {"risk": "medium", "requires_confirmation": True},
+    "who_is_speaking": {"risk": "low", "requires_confirmation": False},
+    "known_voices": {"risk": "low", "requires_confirmation": False},
+    "voice_status": {"risk": "low", "requires_confirmation": False},
 }
 
 

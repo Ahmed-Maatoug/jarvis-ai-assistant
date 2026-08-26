@@ -36,6 +36,7 @@ members = [
     "mcp-ui",
     "mcp-video",
     "mcp-vision",
+    "mcp-voiceid",
     "mcp-workshop",
 ]
 
@@ -1168,6 +1169,23 @@ requires-dist = [
     { name = "mcp", specifier = ">=1.2.0" },
     { name = "numpy", specifier = ">=1.26" },
     { name = "opencv-contrib-python", specifier = ">=4.10" },
+]
+
+[[package]]
+name = "mcp-voiceid"
+version = "0.1.0"
+source = { editable = "services/mcp-voiceid" }
+dependencies = [
+    { name = "mcp" },
+    { name = "numpy" },
+    { name = "onnxruntime" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "mcp", specifier = ">=1.2.0" },
+    { name = "numpy", specifier = ">=1.26" },
+    { name = "onnxruntime", specifier = ">=1.17" },
 ]
 
 [[package]]
