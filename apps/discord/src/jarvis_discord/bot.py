@@ -14,6 +14,7 @@ than an assistant, and not the thing that was asked for.
 import asyncio
 import contextlib
 import io
+import importlib
 import logging
 import os
 
@@ -27,6 +28,36 @@ from .authority import Request, Verdict, approval_prompt, judge, read_answer
 from .listen import Utterances, pump, to_wav
 
 log = logging.getLogger("jarvis.discord")
+
+
+def decline_dave() -> bool:
+    """Tell Discord this client does not do end-to-end encrypted voice.
+
+    DAVE encrypts the Opus payload underneath the transport encryption. The
+    packets decrypt fine and then decode to noise — "corrupted stream" — because
+    what is inside is still ciphertext that only the participants can open, and
+    a bot is not one of them.
+
+    Declaring version 0 is the documented way for a client to say it cannot
+    take part, and Discord then downgrades the session to transport encryption
+    only. py-cord derives the number it sends from whether davey is installed,
+    and davey is mandatory for voice at all in 2.8 — so the constant is
+    overridden rather than the package removed.
+
+    The trade is real and worth stating plainly: voice in that channel is no
+    longer end-to-end encrypted while Jarvis is sitting in it. Discord shows
+    everyone present an indicator saying so.
+    """
+    patched = False
+    for name in ("discord.voice.utils.dependencies", "discord.voice.state"):
+        try:
+            module = importlib.import_module(name)
+        except Exception:  # noqa: BLE001
+            continue
+        if getattr(module, "DAVE_PROTOCOL_VERSION", 0):
+            module.DAVE_PROTOCOL_VERSION = 0
+            patched = True
+    return patched
 
 TALK_CHANNEL = "talk-to-jarvis"
 
@@ -433,6 +464,8 @@ def main() -> None:
     from jarvis_core.settings import load
 
     load()  # puts .env where this process can see it
+    if decline_dave():
+        log.info("declining DAVE so voice packets arrive as plain Opus")
     token = (os.environ.get("DISCORD_TOKEN") or "").strip()
     if not token:
         raise SystemExit("DISCORD_TOKEN is not set — nothing to connect with.")

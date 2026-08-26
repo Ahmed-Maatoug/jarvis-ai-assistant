@@ -251,3 +251,28 @@ def test_the_sink_asks_for_decoded_audio_not_opus():
     # Without is_opus the decoder dies on the first RTP packet — which is to
     # say, exactly when somebody starts talking. Whisper wants PCM anyway.
     assert Utterances().is_opus() is False
+
+
+# ------------------------------------------------------------------ DAVE
+
+
+def test_declining_dave_zeroes_the_advertised_version():
+    """DAVE encrypts the Opus payload under the transport encryption.
+
+    Packets decrypt and then decode to noise, because what is inside is still
+    ciphertext only the participants can open. Declaring 0 is how a client says
+    it cannot take part, and Discord downgrades the session.
+    """
+    import discord.voice.state as state
+    from jarvis_discord.bot import decline_dave
+
+    decline_dave()
+    assert state.DAVE_PROTOCOL_VERSION == 0
+
+
+def test_declining_twice_is_harmless():
+    from jarvis_discord.bot import decline_dave
+
+    decline_dave()
+    # Already zero, so nothing left to patch.
+    assert decline_dave() is False
