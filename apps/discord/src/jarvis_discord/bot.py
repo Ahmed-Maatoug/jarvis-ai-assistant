@@ -54,7 +54,12 @@ class Jarvis(discord.Bot):
         # is the part that is opt-in.
         self.reads_text = (os.environ.get("DISCORD_MESSAGE_CONTENT") or "").strip() in ("1", "true", "yes")
         intents.message_content = self.reads_text
-        super().__init__(intents=intents)
+
+        # Commands registered globally can take an hour to show up in the
+        # client; registered against a guild they appear immediately. There is
+        # only one server here, so waiting an hour to try /join is pure cost.
+        guild = (os.environ.get("DISCORD_GUILD_ID") or "").strip()
+        super().__init__(intents=intents, debug_guilds=[int(guild)] if guild.isdigit() else None)
 
         self.core_url = os.environ.get("JARVIS_WS_URL") or "ws://127.0.0.1:8765/ws"
         self.owner_id = int(os.environ.get("DISCORD_OWNER_ID") or 0)
@@ -80,12 +85,27 @@ class Jarvis(discord.Bot):
     # ---------------------------------------------------------------- text
 
     async def on_message(self, message: discord.Message) -> None:
+        """Handle a typed message.
+
+        Discord withholds message content without the privileged intent, with
+        one exception: a message that mentions the bot arrives complete. So
+        "@JARVIS join" works with no portal toggle and no waiting for commands
+        to propagate, which makes it the reliable way in.
+        """
         if message.author.bot or not message.content.strip():
             return
-        if _slug(getattr(message.channel, "name", "")) != TALK_CHANNEL:
+
+        mentioned = self.user in getattr(message, "mentions", [])
+        if not mentioned and _slug(getattr(message.channel, "name", "")) != TALK_CHANNEL:
             return
 
-        said = message.content.strip()
+        said = message.content
+        if mentioned:
+            said = said.replace(f"<@{self.user.id}>", "").replace(f"<@!{self.user.id}>", "")
+        said = said.strip()
+        if not said:
+            await message.channel.send("Yes? Try `@JARVIS join`, or ask me something.")
+            return
         lowered = said.lower()
 
         if any(lowered.startswith(w) for w in LEAVE_WORDS):
@@ -95,6 +115,28 @@ class Jarvis(discord.Bot):
 
         if any(lowered.startswith(w) for w in JOIN_WORDS):
             await self.join_caller(message)
+            return
+
+        request = Request(
+            text=said,
+            user_id=message.author.id,
+            display_name=getattr(message.author, "display_name", ""),
+            is_owner=message.author.id == self.owner_id,
+        )
+        if request.is_owner and self._pending:
+            answer = read_answer(said)
+            if answer is not None:
+                await self.settle(None, answer)
+                await message.channel.send("Done." if answer else "Left it alone.")
+                return
+
+        verdict, reason = judge(request)
+        if verdict is Verdict.REFUSE:
+            await message.channel.send(reason)
+            return
+        if verdict is Verdict.ASK_OWNER:
+            await self.hold(request, reason)
+            await message.channel.send(reason)
             return
 
         async with message.channel.typing():
