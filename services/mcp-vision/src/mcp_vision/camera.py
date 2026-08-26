@@ -37,7 +37,10 @@ SFACE = MODELS_DIR / "face_recognition_sface_2021dec.onnx"
 SAME_PERSON_COSINE = 0.363
 
 _WARMUP_FRAMES = 5
-_DETECT_CONFIDENCE = 0.85
+_DETECT_CONFIDENCE = 0.7
+
+#: Detection runs on a copy no wider than this. See detect_faces for why.
+DETECT_MAX_WIDTH = 640
 
 
 class CameraUnavailable(RuntimeError):
@@ -169,17 +172,41 @@ def _detector(width: int, height: int):
 
 
 def detect_faces(frame) -> list[Face]:
-    """Find faces with YuNet. Raises if the model is unavailable."""
-    height, width = frame.shape[:2]
-    det = _detector(width, height)
-    det.setInputSize((width, height))
+    """Find faces with YuNet. Raises if the model is unavailable.
 
-    _, raw = det.detect(frame)
+    Detection runs on a downscaled copy and the coordinates are scaled back.
+    YuNet is trained on modest face sizes, and someone sitting close at 720p
+    fills 400px or more of the frame — far enough outside that range that the
+    same face scored 0.43 on one frame and 0.82 on the next, while at 640px
+    wide it scores 0.91 every time. Measured, not assumed.
+
+    The full-resolution frame is still what gets cropped for recognition, so
+    the extra pixels go where they matter and detection gets a proxy it can
+    actually read.
+    """
+    height, width = frame.shape[:2]
+    scale = min(1.0, DETECT_MAX_WIDTH / width) if width else 1.0
+
+    if scale < 1.0:
+        small = cv2.resize(frame, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+    else:
+        small = frame
+    sh, sw = small.shape[:2]
+
+    det = _detector(sw, sh)
+    det.setInputSize((sw, sh))
+    _, raw = det.detect(small)
     if raw is None:
         return []
 
     out: list[Face] = []
     for row in raw:
+        if scale < 1.0:
+            # Everything but the trailing score is a coordinate, landmarks
+            # included — SFace aligns from those, so they have to come back to
+            # full-resolution space too or the crop is subtly wrong.
+            row = row.copy()
+            row[:-1] = row[:-1] / scale
         x, y, w, h = (int(v) for v in row[:4])
         out.append(Face(x=x, y=y, w=w, h=h, score=float(row[-1]), row=row))
     return out

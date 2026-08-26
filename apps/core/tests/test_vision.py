@@ -171,3 +171,76 @@ def test_resolution_is_measured_from_the_frame():
 def test_a_downgraded_frame_reports_its_real_size():
     frame = np.zeros((480, 640, 3), dtype=np.uint8)
     assert C.resolution_of(frame) == (640, 480)
+
+
+# ------------------------------------------------------- detection scale
+
+# YuNet is trained on modest face sizes. Someone sitting close at 720p fills
+# 400px or more, and the same face scored 0.43 on one frame and 0.82 on the
+# next — while at 640px wide it scores 0.93 every time. Detection runs on a
+# downscaled proxy; the coordinates have to come back to full-resolution space
+# or every crop after it is wrong.
+
+
+class FakeDetector:
+    """Reports one face at a fixed spot in whatever it was shown."""
+
+    def __init__(self, box=(100.0, 50.0, 80.0, 90.0)):
+        self.box = box
+        self.saw = None
+
+    def setInputSize(self, size):
+        self.size = size
+
+    def detect(self, image):
+        self.saw = image.shape[:2]
+        row = np.array([*self.box, *[7.0] * 10, 0.95], dtype=np.float32)
+        return 1, np.array([row])
+
+
+@pytest.fixture
+def fake_detector(monkeypatch):
+    det = FakeDetector()
+    monkeypatch.setattr(C, "_detector", lambda w, h: det)
+    return det
+
+
+def test_a_wide_frame_is_downscaled_before_detection(fake_detector):
+    C.detect_faces(np.zeros((720, 1280, 3), dtype=np.uint8))
+    height, width = fake_detector.saw
+    assert width == C.DETECT_MAX_WIDTH
+    assert height == 360
+
+
+def test_a_small_frame_is_left_alone(fake_detector):
+    C.detect_faces(np.zeros((240, 320, 3), dtype=np.uint8))
+    assert fake_detector.saw == (240, 320)
+
+
+def test_coordinates_come_back_in_full_resolution_space(fake_detector):
+    # Detected at half scale, so everything doubles on the way out.
+    face = C.detect_faces(np.zeros((720, 1280, 3), dtype=np.uint8))[0]
+    assert (face.x, face.y, face.w, face.h) == (200, 100, 160, 180)
+
+
+def test_landmarks_are_scaled_too(fake_detector):
+    # SFace aligns from the landmarks, so leaving them in proxy space makes
+    # every embedding subtly wrong rather than obviously broken.
+    face = C.detect_faces(np.zeros((720, 1280, 3), dtype=np.uint8))[0]
+    assert face.row[4:-1] == pytest.approx(14.0)
+
+
+def test_the_score_is_not_scaled(fake_detector):
+    face = C.detect_faces(np.zeros((720, 1280, 3), dtype=np.uint8))[0]
+    assert face.score == pytest.approx(0.95)
+
+
+def test_an_unscaled_frame_keeps_its_coordinates(fake_detector):
+    face = C.detect_faces(np.zeros((240, 320, 3), dtype=np.uint8))[0]
+    assert (face.x, face.y, face.w, face.h) == (100, 50, 80, 90)
+
+
+def test_the_confidence_gate_admits_a_real_face():
+    # A real face measured 0.93 on this camera; the old 0.85 gate rejected the
+    # same face whenever the frame was slightly worse.
+    assert C._DETECT_CONFIDENCE <= 0.8
