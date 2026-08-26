@@ -11,8 +11,6 @@ joins whatever call you are in and starts transcribing is a different thing
 than an assistant, and not the thing that was asked for.
 """
 
-from __future__ import annotations
-
 import asyncio
 import contextlib
 import io
@@ -21,8 +19,8 @@ import os
 
 import discord
 
-from jarvis_core.voice.stt import get_stt
-from jarvis_core.voice.tts import get_tts
+import httpx
+
 from jarvis_voice.ipc import CoreClient
 
 from .authority import Request, Verdict, approval_prompt, judge, read_answer
@@ -62,6 +60,11 @@ class Jarvis(discord.Bot):
         super().__init__(intents=intents, debug_guilds=[int(guild)] if guild.isdigit() else None)
 
         self.core_url = os.environ.get("JARVIS_WS_URL") or "ws://127.0.0.1:8765/ws"
+        # Speech goes through core over HTTP rather than being done here. Core
+        # already holds the models; a second copy of large-v3 on a 6GB card is
+        # an out-of-memory risk, and loading it blocks this process's event
+        # loop long enough for Discord to abandon the interaction.
+        self.http_url = self.core_url.replace("ws://", "http://").replace("wss://", "https://").removesuffix("/ws")
         self.owner_id = int(os.environ.get("DISCORD_OWNER_ID") or 0)
         self._stop = asyncio.Event()
         self._pump: asyncio.Task | None = None
@@ -154,14 +157,15 @@ class Jarvis(discord.Bot):
 
         @self.slash_command(name="join", description="Have Jarvis join your voice channel")
         async def join(ctx: discord.ApplicationContext) -> None:
+            # Defer first. Discord abandons an interaction after three seconds,
+            # and everything below can take longer than that.
+            await ctx.defer()
             state = getattr(ctx.author, "voice", None)
             if state is None or state.channel is None:
                 await ctx.respond(
-                    "You are not in a voice channel — join one and run this again.",
-                    ephemeral=True,
+                    "You are not in a voice channel — join one and run this again."
                 )
                 return
-            await ctx.defer()
             hearing = await self.enter(ctx.guild, state.channel)
             if hearing:
                 await ctx.respond(f"Listening in **{state.channel.name}**. Just talk.")
@@ -179,16 +183,14 @@ class Jarvis(discord.Bot):
             await self.leave_voice(ctx.guild)
             await ctx.respond("Left the voice channel.")
 
-        # The parameter is declared with discord.Option rather than a bare
-        # annotation because this module uses `from __future__ import
-        # annotations`, which turns every annotation into a string. py-cord
-        # inspects them at runtime and calls issubclass() on what it finds, so
-        # a plain `question: str` gave it the string "str" and blew up inside
-        # the library the moment the command ran.
+        # This module deliberately has no `from __future__ import annotations`.
+        # py-cord reads these annotations at runtime and calls issubclass() on
+        # what it finds, so stringified annotations break every command that
+        # takes an argument — including when the annotation is a discord.Option.
         @self.slash_command(name="ask", description="Ask Jarvis something")
         async def ask(
             ctx: discord.ApplicationContext,
-            question: discord.Option(str, "What to ask") = "",  # noqa: B008
+            question: str = "",
         ) -> None:
             await ctx.defer()
             request = Request(
@@ -276,9 +278,19 @@ class Jarvis(discord.Bot):
         if not humans:
             await self.leave_voice(member.guild)
 
+    async def transcribe(self, pcm: bytes) -> str:
+        """Ask core what was said."""
+        async with httpx.AsyncClient(timeout=120.0) as client:
+            response = await client.post(
+                f"{self.http_url}/stt",
+                files={"audio": ("speech.wav", to_wav(pcm), "audio/wav")},
+            )
+            response.raise_for_status()
+            return (response.json().get("text") or "").strip()
+
     async def on_utterance(self, voice, user_id: int, pcm: bytes) -> None:
         try:
-            said, _ = await get_stt().transcribe(to_wav(pcm), suffix=".wav")
+            said = await self.transcribe(pcm)
         except Exception:  # noqa: BLE001
             log.exception("transcription failed")
             return
@@ -379,7 +391,16 @@ class Jarvis(discord.Bot):
         Serialised: two overlapping replies in a voice channel are unintelligible,
         and Discord only has one audio stream per connection anyway.
         """
-        mp3 = await get_tts().synth_mp3(text)
+        try:
+            async with httpx.AsyncClient(timeout=120.0) as client:
+                response = await client.post(
+                    f"{self.http_url}/tts", data={"text": text[:2000], "locale": "en"}
+                )
+                response.raise_for_status()
+                mp3 = response.content
+        except Exception:  # noqa: BLE001
+            log.exception("speech synthesis failed")
+            return
         if not mp3 or not voice.is_connected():
             return
 
