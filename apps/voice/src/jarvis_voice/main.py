@@ -79,8 +79,16 @@ class VoiceLoop:
         return np.concatenate(chunks) if chunks else np.zeros(0, dtype=np.int16)
 
     async def _handle_utterance(self, audio: np.ndarray) -> None:
-        text, lang = self.stt.transcribe(audio)
+        try:
+            text, lang = self.stt.transcribe(audio)
+        except Exception as exc:  # noqa: BLE001
+            # A failed transcription must not end the listener. Before this,
+            # one bad utterance killed the process and honcho took the whole
+            # stack down with it.
+            print(f"[stt] failed: {exc}", flush=True)
+            return
         if not text.strip():
+            print("[you] (nothing heard)", flush=True)
             return
         print(f"[you] ({lang}) {text}", flush=True)
 

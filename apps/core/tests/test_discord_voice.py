@@ -245,3 +245,9 @@ def test_the_sink_satisfies_pycords_event_router():
     sink = Utterances()
     assert isinstance(sink.__sink_listeners__, list)
     assert list(sink.walk_children()) == []
+
+
+def test_the_sink_asks_for_decoded_audio_not_opus():
+    # Without is_opus the decoder dies on the first RTP packet — which is to
+    # say, exactly when somebody starts talking. Whisper wants PCM anyway.
+    assert Utterances().is_opus() is False

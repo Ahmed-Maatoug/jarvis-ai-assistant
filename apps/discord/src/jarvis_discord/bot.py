@@ -179,8 +179,17 @@ class Jarvis(discord.Bot):
             await self.leave_voice(ctx.guild)
             await ctx.respond("Left the voice channel.")
 
+        # The parameter is declared with discord.Option rather than a bare
+        # annotation because this module uses `from __future__ import
+        # annotations`, which turns every annotation into a string. py-cord
+        # inspects them at runtime and calls issubclass() on what it finds, so
+        # a plain `question: str` gave it the string "str" and blew up inside
+        # the library the moment the command ran.
         @self.slash_command(name="ask", description="Ask Jarvis something")
-        async def ask(ctx: discord.ApplicationContext, question: str) -> None:
+        async def ask(
+            ctx: discord.ApplicationContext,
+            question: discord.Option(str, "What to ask") = "",  # noqa: B008
+        ) -> None:
             await ctx.defer()
             request = Request(
                 text=question,

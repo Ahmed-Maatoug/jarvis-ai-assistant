@@ -89,6 +89,16 @@ class Utterances(Sink):
         """No child sinks. The router walks these to register their events."""
         return ()
 
+    def is_opus(self) -> bool:
+        """Whether to hand over raw Opus instead of decoded PCM.
+
+        No: Whisper wants PCM, and the decoder py-cord builds for us is better
+        than anything reimplemented here. Without this method the decoder dies
+        the moment the first RTP packet arrives — which is to say, exactly when
+        somebody starts talking.
+        """
+        return False
+
     # Called by the decoder thread, once per packet.
     def write(self, data, user) -> None:
         """Take one decoded packet.
