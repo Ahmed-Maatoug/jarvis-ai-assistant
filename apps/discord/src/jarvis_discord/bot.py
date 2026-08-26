@@ -145,6 +145,7 @@ class Jarvis(discord.Bot):
         async with message.channel.typing():
             reply = await self.ask_core(said)
         await message.channel.send(reply[:1900] or "(no reply)")
+        await self.say_in(message.guild, reply)
 
     # ------------------------------------------------------------- commands
 
@@ -209,6 +210,9 @@ class Jarvis(discord.Bot):
                 return
             reply = await self.ask_core(question)
             await ctx.respond(reply[:1900] or "(no reply)")
+            # If he is in a voice channel, say it out loud there too. Answering
+            # in text while sitting in the call is the thing Ahmed did not want.
+            await self.say_in(ctx.guild, reply)
 
 
     # --------------------------------------------------------------- voice
@@ -241,6 +245,12 @@ class Jarvis(discord.Bot):
         self._stop = asyncio.Event()
 
         sink = Utterances()
+        # py-cord's reader has the line that hands the sink its client
+        # commented out (receive/reader.py:89), and the Opus decoder asserts on
+        # it the instant a packet arrives — so listening dies the moment
+        # somebody speaks. Set before start_listening, which starts the decoder
+        # threads in its constructor.
+        sink.vc = voice
         try:
             voice.start_listening(sink)
         except Exception as exc:  # noqa: BLE001
@@ -384,6 +394,12 @@ class Jarvis(discord.Bot):
         finally:
             await client.close()
         return "".join(parts).strip()
+
+    async def say_in(self, guild, text: str) -> None:
+        """Speak into whatever voice channel he is currently sitting in."""
+        client = getattr(guild, "voice_client", None)
+        if client is not None and client.is_connected() and text:
+            await self.say(client, text)
 
     async def say(self, voice, text: str) -> None:
         """Speak into the channel, one utterance at a time.
