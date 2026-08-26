@@ -45,8 +45,14 @@ def _slug(name: str) -> str:
 class Jarvis(discord.Bot):
     def __init__(self) -> None:
         intents = discord.Intents.default()
-        intents.message_content = True
         intents.voice_states = True
+        # Reading what people type is a privileged intent that has to be turned
+        # on in the developer portal, and asking for it when it is not enabled
+        # fails the connection outright rather than degrading. Slash commands
+        # need no such permission, so they drive everything and plain-text chat
+        # is the part that is opt-in.
+        self.reads_text = (os.environ.get("DISCORD_MESSAGE_CONTENT") or "").strip() in ("1", "true", "yes")
+        intents.message_content = self.reads_text
         super().__init__(intents=intents)
 
         self.core_url = os.environ.get("JARVIS_WS_URL") or "ws://127.0.0.1:8765/ws"
@@ -54,11 +60,18 @@ class Jarvis(discord.Bot):
         self._stop = asyncio.Event()
         self._pump: asyncio.Task | None = None
         self._speaking = asyncio.Lock()
+        self._add_commands()
 
     # ------------------------------------------------------------- lifecycle
 
     async def on_ready(self) -> None:
         log.info("connected as %s", self.user)
+        if not self.reads_text:
+            log.info(
+                "plain-text chat is off. Use /join, /leave and /ask. To type "
+                "normally instead, enable Message Content Intent in the Discord "
+                "developer portal and set DISCORD_MESSAGE_CONTENT=1 in .env."
+            )
 
     # ---------------------------------------------------------------- text
 
@@ -84,6 +97,40 @@ class Jarvis(discord.Bot):
             reply = await self.ask_core(said)
         await message.channel.send(reply[:1900] or "(no reply)")
 
+    # ------------------------------------------------------------- commands
+
+    def _add_commands(self) -> None:
+        """Slash commands, which work without any privileged intent.
+
+        This is the whole reason they exist here: reading what someone typed
+        needs a portal toggle, but an explicit command carries its own payload.
+        """
+
+        @self.slash_command(name="join", description="Have Jarvis join your voice channel")
+        async def join(ctx: discord.ApplicationContext) -> None:
+            state = getattr(ctx.author, "voice", None)
+            if state is None or state.channel is None:
+                await ctx.respond(
+                    "You are not in a voice channel — join one and run this again.",
+                    ephemeral=True,
+                )
+                return
+            await ctx.defer()
+            await self.enter(ctx.guild, state.channel)
+            await ctx.respond(f"Listening in **{state.channel.name}**. Just talk.")
+
+        @self.slash_command(name="leave", description="Send Jarvis away")
+        async def leave(ctx: discord.ApplicationContext) -> None:
+            await self.leave_voice(ctx.guild)
+            await ctx.respond("Left the voice channel.")
+
+        @self.slash_command(name="ask", description="Ask Jarvis something")
+        async def ask(ctx: discord.ApplicationContext, question: str) -> None:
+            await ctx.defer()
+            reply = await self.ask_core(question)
+            await ctx.respond(reply[:1900] or "(no reply)")
+
+
     # --------------------------------------------------------------- voice
 
     async def join_caller(self, message: discord.Message) -> None:
@@ -95,10 +142,13 @@ class Jarvis(discord.Bot):
             )
             return
 
-        await self.leave_voice(message.guild)
-        voice = await state.channel.connect(timeout=45)
+        await self.enter(message.guild, state.channel)
         await message.channel.send(f"Listening in **{state.channel.name}**. Just talk.")
 
+    async def enter(self, guild, channel) -> None:
+        """Join a voice channel and start listening to it."""
+        await self.leave_voice(guild)
+        voice = await channel.connect(timeout=45)
         sink = Utterances()
         self._stop = asyncio.Event()
         voice.start_listening(sink)

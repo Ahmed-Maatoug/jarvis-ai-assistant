@@ -7,7 +7,8 @@
         "mcp_pc_control.server"
       ],
       "env": {
-        "HA_URL": "http://localhost:8123"
+        "HA_URL": "http://localhost:8123",
+        "HA_TOKEN": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJkYjc3YzE1M2RjMTM0ZmQ5OWQ1ZDFkMjZhZTdlY2E3NCIsImlhdCI6MTc4NzY4MTk4MCwiZXhwIjoyMTAzMDQxOTgwfQ.CuH_T1L8IZQdy_JGWg1Lf6DfBD_55KEAA2PDsEPS3UI"
       }
     },
     "memory": {
@@ -17,7 +18,8 @@
         "mcp_memory.server"
       ],
       "env": {
-        "HA_URL": "http://localhost:8123"
+        "HA_URL": "http://localhost:8123",
+        "HA_TOKEN": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJkYjc3YzE1M2RjMTM0ZmQ5OWQ1ZDFkMjZhZTdlY2E3NCIsImlhdCI6MTc4NzY4MTk4MCwiZXhwIjoyMTAzMDQxOTgwfQ.CuH_T1L8IZQdy_JGWg1Lf6DfBD_55KEAA2PDsEPS3UI"
       }
     },
     "materials": {
@@ -27,7 +29,8 @@
         "mcp_materials.server"
       ],
       "env": {
-        "HA_URL": "http://localhost:8123"
+        "HA_URL": "http://localhost:8123",
+        "HA_TOKEN": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJkYjc3YzE1M2RjMTM0ZmQ5OWQ1ZDFkMjZhZTdlY2E3NCIsImlhdCI6MTc4NzY4MTk4MCwiZXhwIjoyMTAzMDQxOTgwfQ.CuH_T1L8IZQdy_JGWg1Lf6DfBD_55KEAA2PDsEPS3UI"
       }
     },
     "reminders": {
@@ -37,7 +40,8 @@
         "mcp_reminders.server"
       ],
       "env": {
-        "HA_URL": "http://localhost:8123"
+        "HA_URL": "http://localhost:8123",
+        "HA_TOKEN": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJkYjc3YzE1M2RjMTM0ZmQ5OWQ1ZDFkMjZhZTdlY2E3NCIsImlhdCI6MTc4NzY4MTk4MCwiZXhwIjoyMTAzMDQxOTgwfQ.CuH_T1L8IZQdy_JGWg1Lf6DfBD_55KEAA2PDsEPS3UI"
       }
     },
     "cad": {
@@ -47,7 +51,8 @@
         "mcp_cad.server"
       ],
       "env": {
-        "HA_URL": "http://localhost:8123"
+        "HA_URL": "http://localhost:8123",
+        "HA_TOKEN": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJkYjc3YzE1M2RjMTM0ZmQ5OWQ1ZDFkMjZhZTdlY2E3NCIsImlhdCI6MTc4NzY4MTk4MCwiZXhwIjoyMTAzMDQxOTgwfQ.CuH_T1L8IZQdy_JGWg1Lf6DfBD_55KEAA2PDsEPS3UI"
       }
     },
     "workshop": {
@@ -57,7 +62,8 @@
         "mcp_workshop.server"
       ],
       "env": {
-        "HA_URL": "http://localhost:8123"
+        "HA_URL": "http://localhost:8123",
+        "HA_TOKEN": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJkYjc3YzE1M2RjMTM0ZmQ5OWQ1ZDFkMjZhZTdlY2E3NCIsImlhdCI6MTc4NzY4MTk4MCwiZXhwIjoyMTAzMDQxOTgwfQ.CuH_T1L8IZQdy_JGWg1Lf6DfBD_55KEAA2PDsEPS3UI"
       }
     },
     "browser": {
@@ -67,7 +73,8 @@
         "mcp_browser.server"
       ],
       "env": {
-        "HA_URL": "http://localhost:8123"
+        "HA_URL": "http://localhost:8123",
+        "HA_TOKEN": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJkYjc3YzE1M2RjMTM0ZmQ5OWQ1ZDFkMjZhZTdlY2E3NCIsImlhdCI6MTc4NzY4MTk4MCwiZXhwIjoyMTAzMDQxOTgwfQ.CuH_T1L8IZQdy_JGWg1Lf6DfBD_55KEAA2PDsEPS3UI"
       }
     },
     "home": {
@@ -77,7 +84,8 @@
         "mcp_homeassistant.server"
       ],
       "env": {
-        "HA_URL": "http://localhost:8123"
+        "HA_URL": "http://localhost:8123",
+        "HA_TOKEN": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJkYjc3YzE1M2RjMTM0ZmQ5OWQ1ZDFkMjZhZTdlY2E3NCIsImlhdCI6MTc4NzY4MTk4MCwiZXhwIjoyMTAzMDQxOTgwfQ.CuH_T1L8IZQdy_JGWg1Lf6DfBD_55KEAA2PDsEPS3UI"
       }
     },
     "selfdev": {
@@ -87,7 +95,8 @@
         "mcp_selfdev.server"
       ],
       "env": {
-        "HA_URL": "http://localhost:8123"
+        "HA_URL": "http://localhost:8123",
+        "HA_TOKEN": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJkYjc3YzE1M2RjMTM0ZmQ5OWQ1ZDFkMjZhZTdlY2E3NCIsImlhdCI6MTc4NzY4MTk4MCwiZXhwIjoyMTAzMDQxOTgwfQ.CuH_T1L8IZQdy_JGWg1Lf6DfBD_55KEAA2PDsEPS3UI"
       }
     },
     "tasks": {
@@ -97,7 +106,8 @@
         "mcp_tasks.server"
       ],
       "env": {
-        "HA_URL": "http://localhost:8123"
+        "HA_URL": "http://localhost:8123",
+        "HA_TOKEN": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJkYjc3YzE1M2RjMTM0ZmQ5OWQ1ZDFkMjZhZTdlY2E3NCIsImlhdCI6MTc4NzY4MTk4MCwiZXhwIjoyMTAzMDQxOTgwfQ.CuH_T1L8IZQdy_JGWg1Lf6DfBD_55KEAA2PDsEPS3UI"
       }
     },
     "assembly": {
@@ -107,7 +117,8 @@
         "mcp_assembly.server"
       ],
       "env": {
-        "HA_URL": "http://localhost:8123"
+        "HA_URL": "http://localhost:8123",
+        "HA_TOKEN": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJkYjc3YzE1M2RjMTM0ZmQ5OWQ1ZDFkMjZhZTdlY2E3NCIsImlhdCI6MTc4NzY4MTk4MCwiZXhwIjoyMTAzMDQxOTgwfQ.CuH_T1L8IZQdy_JGWg1Lf6DfBD_55KEAA2PDsEPS3UI"
       }
     },
     "coder": {
@@ -117,7 +128,8 @@
         "mcp_coder.server"
       ],
       "env": {
-        "HA_URL": "http://localhost:8123"
+        "HA_URL": "http://localhost:8123",
+        "HA_TOKEN": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJkYjc3YzE1M2RjMTM0ZmQ5OWQ1ZDFkMjZhZTdlY2E3NCIsImlhdCI6MTc4NzY4MTk4MCwiZXhwIjoyMTAzMDQxOTgwfQ.CuH_T1L8IZQdy_JGWg1Lf6DfBD_55KEAA2PDsEPS3UI"
       }
     },
     "search": {
@@ -127,7 +139,8 @@
         "mcp_search.server"
       ],
       "env": {
-        "HA_URL": "http://localhost:8123"
+        "HA_URL": "http://localhost:8123",
+        "HA_TOKEN": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJkYjc3YzE1M2RjMTM0ZmQ5OWQ1ZDFkMjZhZTdlY2E3NCIsImlhdCI6MTc4NzY4MTk4MCwiZXhwIjoyMTAzMDQxOTgwfQ.CuH_T1L8IZQdy_JGWg1Lf6DfBD_55KEAA2PDsEPS3UI"
       }
     },
     "vision": {
@@ -137,7 +150,8 @@
         "mcp_vision.server"
       ],
       "env": {
-        "HA_URL": "http://localhost:8123"
+        "HA_URL": "http://localhost:8123",
+        "HA_TOKEN": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJkYjc3YzE1M2RjMTM0ZmQ5OWQ1ZDFkMjZhZTdlY2E3NCIsImlhdCI6MTc4NzY4MTk4MCwiZXhwIjoyMTAzMDQxOTgwfQ.CuH_T1L8IZQdy_JGWg1Lf6DfBD_55KEAA2PDsEPS3UI"
       }
     },
     "ui": {
@@ -147,7 +161,8 @@
         "mcp_ui.server"
       ],
       "env": {
-        "HA_URL": "http://localhost:8123"
+        "HA_URL": "http://localhost:8123",
+        "HA_TOKEN": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJkYjc3YzE1M2RjMTM0ZmQ5OWQ1ZDFkMjZhZTdlY2E3NCIsImlhdCI6MTc4NzY4MTk4MCwiZXhwIjoyMTAzMDQxOTgwfQ.CuH_T1L8IZQdy_JGWg1Lf6DfBD_55KEAA2PDsEPS3UI"
       }
     },
     "chemicals": {
@@ -157,7 +172,8 @@
         "mcp_chemicals.server"
       ],
       "env": {
-        "HA_URL": "http://localhost:8123"
+        "HA_URL": "http://localhost:8123",
+        "HA_TOKEN": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJkYjc3YzE1M2RjMTM0ZmQ5OWQ1ZDFkMjZhZTdlY2E3NCIsImlhdCI6MTc4NzY4MTk4MCwiZXhwIjoyMTAzMDQxOTgwfQ.CuH_T1L8IZQdy_JGWg1Lf6DfBD_55KEAA2PDsEPS3UI"
       }
     },
     "lab": {
@@ -167,7 +183,8 @@
         "mcp_lab.server"
       ],
       "env": {
-        "HA_URL": "http://localhost:8123"
+        "HA_URL": "http://localhost:8123",
+        "HA_TOKEN": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJkYjc3YzE1M2RjMTM0ZmQ5OWQ1ZDFkMjZhZTdlY2E3NCIsImlhdCI6MTc4NzY4MTk4MCwiZXhwIjoyMTAzMDQxOTgwfQ.CuH_T1L8IZQdy_JGWg1Lf6DfBD_55KEAA2PDsEPS3UI"
       }
     },
     "video": {
@@ -177,7 +194,52 @@
         "mcp_video.server"
       ],
       "env": {
-        "HA_URL": "http://localhost:8123"
+        "HA_URL": "http://localhost:8123",
+        "HA_TOKEN": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJkYjc3YzE1M2RjMTM0ZmQ5OWQ1ZDFkMjZhZTdlY2E3NCIsImlhdCI6MTc4NzY4MTk4MCwiZXhwIjoyMTAzMDQxOTgwfQ.CuH_T1L8IZQdy_JGWg1Lf6DfBD_55KEAA2PDsEPS3UI"
+      }
+    },
+    "filesystem": {
+      "command": "C:\\Users\\thund\\jarvis\\.venv\\Scripts\\python.exe",
+      "args": [
+        "-m",
+        "mcp_filesystem.server"
+      ],
+      "env": {
+        "HA_URL": "http://localhost:8123",
+        "HA_TOKEN": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJkYjc3YzE1M2RjMTM0ZmQ5OWQ1ZDFkMjZhZTdlY2E3NCIsImlhdCI6MTc4NzY4MTk4MCwiZXhwIjoyMTAzMDQxOTgwfQ.CuH_T1L8IZQdy_JGWg1Lf6DfBD_55KEAA2PDsEPS3UI"
+      }
+    },
+    "network": {
+      "command": "C:\\Users\\thund\\jarvis\\.venv\\Scripts\\python.exe",
+      "args": [
+        "-m",
+        "mcp_network_scan.server"
+      ],
+      "env": {
+        "HA_URL": "http://localhost:8123",
+        "HA_TOKEN": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJkYjc3YzE1M2RjMTM0ZmQ5OWQ1ZDFkMjZhZTdlY2E3NCIsImlhdCI6MTc4NzY4MTk4MCwiZXhwIjoyMTAzMDQxOTgwfQ.CuH_T1L8IZQdy_JGWg1Lf6DfBD_55KEAA2PDsEPS3UI"
+      }
+    },
+    "messaging": {
+      "command": "C:\\Users\\thund\\jarvis\\.venv\\Scripts\\python.exe",
+      "args": [
+        "-m",
+        "mcp_messaging.server"
+      ],
+      "env": {
+        "HA_URL": "http://localhost:8123",
+        "HA_TOKEN": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJkYjc3YzE1M2RjMTM0ZmQ5OWQ1ZDFkMjZhZTdlY2E3NCIsImlhdCI6MTc4NzY4MTk4MCwiZXhwIjoyMTAzMDQxOTgwfQ.CuH_T1L8IZQdy_JGWg1Lf6DfBD_55KEAA2PDsEPS3UI"
+      }
+    },
+    "voiceid": {
+      "command": "C:\\Users\\thund\\jarvis\\.venv\\Scripts\\python.exe",
+      "args": [
+        "-m",
+        "mcp_voiceid.server"
+      ],
+      "env": {
+        "HA_URL": "http://localhost:8123",
+        "HA_TOKEN": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJkYjc3YzE1M2RjMTM0ZmQ5OWQ1ZDFkMjZhZTdlY2E3NCIsImlhdCI6MTc4NzY4MTk4MCwiZXhwIjoyMTAzMDQxOTgwfQ.CuH_T1L8IZQdy_JGWg1Lf6DfBD_55KEAA2PDsEPS3UI"
       }
     }
   }
