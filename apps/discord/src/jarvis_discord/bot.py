@@ -25,6 +25,7 @@ from jarvis_core.voice.stt import get_stt
 from jarvis_core.voice.tts import get_tts
 from jarvis_voice.ipc import CoreClient
 
+from .authority import Request, Verdict, approval_prompt, judge, read_answer
 from .listen import Utterances, pump, to_wav
 
 log = logging.getLogger("jarvis.discord")
@@ -61,6 +62,8 @@ class Jarvis(discord.Bot):
         self._pump: asyncio.Task | None = None
         self._speaking = asyncio.Lock()
         self.can_hear = False
+        #: Requests from other people waiting on Ahmed's yes or no.
+        self._pending: dict[int, tuple[Request, object]] = {}
         self._add_commands()
 
     # ------------------------------------------------------------- lifecycle
@@ -137,6 +140,20 @@ class Jarvis(discord.Bot):
         @self.slash_command(name="ask", description="Ask Jarvis something")
         async def ask(ctx: discord.ApplicationContext, question: str) -> None:
             await ctx.defer()
+            request = Request(
+                text=question,
+                user_id=ctx.author.id,
+                display_name=getattr(ctx.author, "display_name", ""),
+                is_owner=ctx.author.id == self.owner_id,
+            )
+            verdict, reason = judge(request)
+            if verdict is Verdict.REFUSE:
+                await ctx.respond(reason)
+                return
+            if verdict is Verdict.ASK_OWNER:
+                await self.hold(request, reason)
+                await ctx.respond(reason)
+                return
             reply = await self.ask_core(question)
             await ctx.respond(reply[:1900] or "(no reply)")
 
@@ -220,9 +237,69 @@ class Jarvis(discord.Bot):
             return
         log.info("heard %s: %s", user_id, said)
 
+        member = voice.channel.guild.get_member(user_id) if voice.channel else None
+        request = Request(
+            text=said,
+            user_id=user_id,
+            display_name=getattr(member, "display_name", ""),
+            is_owner=user_id == self.owner_id,
+        )
+
+        # Ahmed answering a question he was asked about somebody else.
+        if request.is_owner and self._pending:
+            answer = read_answer(said)
+            if answer is not None:
+                await self.settle(voice, answer)
+                return
+
+        verdict, reason = judge(request)
+        if verdict is Verdict.REFUSE:
+            await self.say(voice, reason)
+            return
+        if verdict is Verdict.ASK_OWNER:
+            await self.hold(request, reason, voice)
+            return
+
         reply = await self.ask_core(said)
         if reply:
             await self.say(voice, reply)
+
+    # ----------------------------------------------------------- authority
+
+    async def hold(self, request: Request, reason: str, voice=None) -> None:
+        """Park somebody else's request and put it to Ahmed."""
+        self._pending[request.user_id] = (request, voice)
+        if voice is not None:
+            await self.say(voice, reason)
+        await self.tell_owner(approval_prompt(request, reason))
+
+    async def settle(self, voice, approved: bool) -> None:
+        """Carry out, or drop, whatever was waiting."""
+        if not self._pending:
+            return
+        user_id, (request, held_voice) = next(iter(self._pending.items()))
+        self._pending.clear()
+        target = voice or held_voice
+
+        if not approved:
+            if target is not None:
+                await self.say(target, "Ahmed said no, so I will leave that.")
+            return
+
+        reply = await self.ask_core(request.text)
+        if reply and target is not None:
+            await self.say(target, reply)
+
+    async def tell_owner(self, text: str) -> None:
+        """Reach Ahmed directly, wherever he is."""
+        if not self.owner_id:
+            log.warning("no DISCORD_OWNER_ID set, cannot ask for approval")
+            return
+        try:
+            owner = self.get_user(self.owner_id) or await self.fetch_user(self.owner_id)
+            await owner.send(text)
+        except Exception:  # noqa: BLE001
+            log.exception("could not reach the owner for approval")
 
     # ---------------------------------------------------------------- core
 

@@ -70,19 +70,46 @@ class Speaker:
 class Utterances(Sink):
     """Collects speech per person and reports each finished utterance."""
 
+    #: py-cord 2.8's event router registers speaking-state callbacks from this,
+    #: and every Sink in the release is missing it — including the library's own
+    #: — so start_listening dies on an AttributeError before any audio moves.
+    #: Decoded audio does not come through here at all: the packet router calls
+    #: write() directly. An empty list satisfies the router and costs nothing,
+    #: because knowing exactly when someone started talking is not needed when
+    #: the silence between packets already marks the boundary.
+    __sink_listeners__: list[tuple[str, str]] = []
+
     def __init__(self, silence: float = SILENCE_SECONDS) -> None:
         super().__init__()
         self.silence = silence
         self._speakers: dict[int, Speaker] = {}
         self._lock = threading.Lock()
 
+    def walk_children(self):
+        """No child sinks. The router walks these to register their events."""
+        return ()
+
     # Called by the decoder thread, once per packet.
-    def write(self, data, user) -> None:  # noqa: D102
-        if not data:
+    def write(self, data, user) -> None:
+        """Take one decoded packet.
+
+        py-cord hands over a VoiceData carrying .pcm and a Member, not raw
+        bytes and an id. Both shapes are accepted because the older sink API
+        passed the latter, and a sink that only understands one of them fails
+        at the point where audio would have arrived — silently, since this runs
+        on the decoder thread where an exception goes to a log nobody reads.
+        """
+        pcm = getattr(data, "pcm", data)
+        if not isinstance(pcm, (bytes, bytearray, memoryview)) or not pcm:
             return
+
+        user_id = getattr(user, "id", user)
+        if not isinstance(user_id, int):
+            return
+
         with self._lock:
-            speaker = self._speakers.setdefault(int(user), Speaker())
-            speaker.chunks.append(bytes(data))
+            speaker = self._speakers.setdefault(user_id, Speaker())
+            speaker.chunks.append(bytes(pcm))
             speaker.last_packet = time.monotonic()
 
     def take_finished(self) -> list[tuple[int, bytes]]:

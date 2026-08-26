@@ -179,3 +179,69 @@ def test_the_wav_describes_what_discord_actually_sends():
 def test_duration_is_measured_from_the_byte_count():
     assert seconds_of(speech(2.0)) == pytest.approx(2.0)
     assert seconds_of(b"") == 0.0
+
+
+# ----------------------------------------------- what py-cord actually sends
+
+# The first version of write() assumed raw bytes and an integer id, because
+# that is what the older sink API passed and what these tests fed it. py-cord
+# 2.8 hands over a VoiceData carrying .pcm and a Member object. The tests
+# agreed with the code and both were wrong, so these pin the real shape.
+
+
+class FakeVoiceData:
+    def __init__(self, pcm: bytes):
+        self.pcm = pcm
+
+
+class FakeMember:
+    def __init__(self, ident: int):
+        self.id = ident
+
+
+def test_a_voicedata_object_is_understood():
+    sink = Utterances(silence=0.01)
+    sink.write(FakeVoiceData(speech(0.5)), FakeMember(7))
+    import time
+
+    time.sleep(0.02)
+    finished = sink.take_finished()
+    assert len(finished) == 1
+    assert finished[0][0] == 7
+
+
+def test_raw_bytes_and_an_int_still_work():
+    sink = Utterances(silence=0.01)
+    sink.write(speech(0.5), 7)
+    import time
+
+    time.sleep(0.02)
+    assert len(sink.take_finished()) == 1
+
+
+def test_a_packet_with_no_speaker_is_dropped():
+    # source is Optional on VoiceData; filing audio under None would merge
+    # every unattributed packet into one imaginary person.
+    sink = Utterances(silence=0.01)
+    sink.write(FakeVoiceData(speech(0.5)), None)
+    import time
+
+    time.sleep(0.02)
+    assert sink.take_finished() == []
+
+
+def test_an_empty_voicedata_is_dropped():
+    sink = Utterances(silence=0.01)
+    sink.write(FakeVoiceData(b""), FakeMember(7))
+    import time
+
+    time.sleep(0.02)
+    assert sink.take_finished() == []
+
+
+def test_the_sink_satisfies_pycords_event_router():
+    # start_listening dies on an AttributeError without these, before any
+    # audio moves at all.
+    sink = Utterances()
+    assert isinstance(sink.__sink_listeners__, list)
+    assert list(sink.walk_children()) == []
