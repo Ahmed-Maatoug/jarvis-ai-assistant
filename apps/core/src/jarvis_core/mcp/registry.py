@@ -125,6 +125,13 @@ _TOOL_META: dict[str, dict[str, object]] = {
     "review_formulation": {"risk": "low", "requires_confirmation": False},
     "build_hardware": {"risk": "low", "requires_confirmation": False},
     "check_fit": {"risk": "low", "requires_confirmation": False},
+    # Games change nothing outside their own board.
+    "new_chess_game": {"risk": "low", "requires_confirmation": False},
+    "play_move": {"risk": "low", "requires_confirmation": False},
+    "chess_board": {"risk": "low", "requires_confirmation": False},
+    "review_game": {"risk": "low", "requires_confirmation": False},
+    "hint": {"risk": "low", "requires_confirmation": False},
+    "games_status": {"risk": "low", "requires_confirmation": False},
 }
 
 

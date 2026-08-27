@@ -33,6 +33,7 @@ members = [
     "services/mcp-messaging",
     "services/mcp-voiceid",
     "services/mcp-substances",
+    "services/mcp-games",
     "packages/shared-py",
 ]
 # Still to come:

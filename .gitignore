@@ -67,3 +67,7 @@ data/voices/
 
 # selfdev worktrees
 .jarvis-work/
+
+# Chess engine binary — 108MB, fetched not committed
+data/engines/
+data/games/
