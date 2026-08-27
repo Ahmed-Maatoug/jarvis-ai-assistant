@@ -37,6 +37,9 @@ export default function Workshop({ onAsk }: { onAsk: (q: string) => void }) {
   const [editingStock, setEditingStock] = useState<number | null>(null)
   const [dragging, setDragging] = useState<string | null>(null)
   const [showCatalog, setShowCatalog] = useState(false)
+  // What the last action did. Shown under the toolbar, because a button
+  // that silently succeeds or silently fails is the same button.
+  const [note, setNote] = useState('')
   const canvasRef = useRef<HTMLDivElement>(null)
   const saveTimer = useRef<number | null>(null)
   const draggingPart = useRef(false)
@@ -148,6 +151,36 @@ export default function Workshop({ onAsk }: { onAsk: (q: string) => void }) {
         .catch(() => {})
     }, 600)
   }, [placed, buildName, projectId, refreshProjects])
+
+  const sendToAssembly = async () => {
+    if (!projectId) return
+    const res = await fetch(`/api/workshop/projects/${projectId}/assemble`, { method: 'POST' })
+      .catch(() => null)
+    if (!res?.ok) {
+      const detail = res ? (await res.json().catch(() => null))?.detail : null
+      setNote(detail || 'Could not send to assembly')
+      return
+    }
+    const out = await res.json()
+    if (!out.assembled) {
+      // The bench is full, just not of things that can be fitted together. Say
+      // which and why rather than failing silently.
+      const stuck = [...(out.not_built ?? []), ...(out.no_anchors ?? [])]
+      setNote(
+        stuck.length
+          ? `Nothing to assemble yet — ${stuck.slice(0, 3).join(', ')} ${
+              out.not_built?.length ? 'not built yet' : 'have no anchors'
+            }`
+          : 'Nothing on this bench can be assembled yet',
+      )
+      return
+    }
+    const skipped = (out.not_built?.length ?? 0) + (out.no_anchors?.length ?? 0)
+    setNote(
+      `Assembled ${out.ready.length} part${out.ready.length === 1 ? '' : 's'}` +
+        (skipped ? `, ${skipped} left on the bench` : ''),
+    )
+  }
 
   const newProject = async () => {
     const res = await fetch('/api/workshop/projects', {
@@ -446,6 +479,15 @@ export default function Workshop({ onAsk }: { onAsk: (q: string) => void }) {
           </button>
           {placed.length > 0 && (
             <button
+              onClick={sendToAssembly}
+              title="Fit the parts on this bench together and open the assembly"
+              className="tracking-hud hud-clip min-h-10 border border-[#6be0ad]/60 px-4 text-[11px] font-semibold text-[#6be0ad] transition hover:bg-[#6be0ad]/15 active:scale-95"
+            >
+              Send to assembly
+            </button>
+          )}
+          {placed.length > 0 && (
+            <button
               onClick={() => setPlaced([])}
               className="tracking-hud hud-clip min-h-10 border border-cyan/25 px-3 text-[11px] text-cyan/60 transition hover:border-[color:var(--color-danger)] hover:text-[color:var(--color-danger)]"
             >
@@ -453,6 +495,10 @@ export default function Workshop({ onAsk }: { onAsk: (q: string) => void }) {
             </button>
           )}
         </div>
+
+        {note && (
+          <div className="tracking-hud px-1 text-[11px] text-[#6be0ad]">{note}</div>
+        )}
 
         <div
           ref={canvasRef}
