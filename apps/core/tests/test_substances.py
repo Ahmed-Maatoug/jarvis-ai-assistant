@@ -34,9 +34,19 @@ def test_every_material_has_plausible_physics():
     # A typo in a density or a modulus is invisible until something is sized
     # from it, so the whole table is swept for impossibilities.
     for m in M.ALL:
-        assert 100 < m.density < 25000, f"{m.name} density {m.density}"
+        # Foams are genuinely this light — EPS is 20 kg/m³. The bound exists to
+        # catch a decimal point in the wrong place, not to exclude real
+        # materials, so it sits just below the lightest thing that is solid.
+        assert 10 < m.density < 25000, f"{m.name} density {m.density}"
         assert 0 < m.tensile < 5000, f"{m.name} tensile {m.tensile}"
         assert 0 < m.stiffness < 1000, f"{m.name} stiffness {m.stiffness}"
+        # Strength and stiffness move together in rigid materials, so a wild
+        # ratio there is a typo. Elastomers and foams are exempt because for
+        # them it is not a typo but the entire point — rubber stretches
+        # enormously before it breaks, and that is what makes it rubber.
+        if m.family not in ("elastomer", "foam"):
+            ratio = m.tensile / max(m.stiffness, 0.001)
+            assert ratio < 2000, f"{m.name} is implausibly weak for its stiffness"
         assert m.yield_strength <= m.tensile * 1.05, f"{m.name} yields above its ultimate"
         assert m.max_service <= m.thermal_limit, f"{m.name} serves above its melting point"
         assert 1 <= m.workability <= 5, f"{m.name} workability {m.workability}"

@@ -158,7 +158,102 @@ OTHERS = [
              "Strong in compression, useless in tension. Needs steel."),
 ]
 
-ALL: list[Material] = METALS + POLYMERS + OTHERS
+#: A second pass, added because sixty materials is a workshop's shortlist and
+#: not its stock. Same rules: typical values for the stated grade or temper,
+#: SI throughout, and honest about being typical.
+MORE = [
+    # --- steels and irons
+    Material("steel 1045 medium carbon", "steel", 7870, 625, 530, 200, 1425, 400, 3, 1.4,
+             "welds with preheat", "Shafts and axles. Tougher than 1018, harder to cut."),
+    Material("steel 4340 alloy", "steel", 7850, 1110, 710, 205, 1427, 425, 2, 4.0,
+             "welds with preheat and post-heat", "Landing gear steel. Very tough when treated."),
+    Material("steel O1 tool", "steel", 7850, 690, 415, 205, 1421, 200, 2, 6.0,
+             "do not weld once hardened", "Oil-hardening. Punches, dies, knives."),
+    Material("steel D2 tool", "steel", 7700, 1736, 1550, 210, 1421, 425, 1, 12.0,
+             "do not weld", "Air-hardening, very wear resistant. Grind, do not cut."),
+    Material("steel 17-4PH stainless", "steel", 7800, 1000, 862, 197, 1404, 315, 2, 12.0,
+             "welds, then age", "Precipitation hardening. Strong and corrosion resistant."),
+    Material("steel 303 stainless", "steel", 8000, 620, 240, 193, 1400, 760, 5, 5.5,
+             "do not weld — sulphur cracks it", "Free machining stainless. Cuts easily."),
+    Material("steel 430 stainless", "steel", 7700, 517, 345, 200, 1450, 815, 4, 3.2,
+             "welds with care", "Magnetic stainless. Trim and appliances."),
+    Material("spring steel 1095", "steel", 7850, 965, 570, 205, 1420, 250, 2, 3.0,
+             "do not weld once tempered", "Springs and clips. Snaps rather than bends when hard."),
+    Material("ductile iron 65-45-12", "iron", 7100, 448, 310, 169, 1150, 350, 3, 1.3,
+             "welds poorly", "Cast iron that bends before it breaks. Gears, housings."),
+
+    # --- light alloys
+    Material("aluminium 2024-T3", "aluminium", 2780, 483, 345, 73.1, 638, 150, 3, 7.5,
+             "rivets — welding cracks it", "Aircraft skin. Fatigue resistant, corrodes."),
+    Material("aluminium 6063-T5", "aluminium", 2700, 186, 145, 68.9, 616, 150, 5, 3.2,
+             "welds well", "Extrusion alloy. 2020 profile and window frame."),
+    Material("aluminium A356 cast", "aluminium", 2685, 234, 165, 72.4, 615, 150, 4, 3.0,
+             "welds", "Casting alloy. Wheels and housings."),
+    Material("titanium grade 2", "titanium", 4510, 344, 275, 105, 1665, 425, 3, 22.0,
+             "TIG welds under argon", "Commercially pure. Formable, corrosion proof."),
+    Material("brass C260 cartridge", "brass", 8530, 525, 440, 110, 954, 200, 4, 7.5,
+             "solders, brazes", "Deep drawing brass. Bends without splitting."),
+    Material("copper beryllium C17200", "copper", 8250, 1380, 1170, 128, 866, 200, 3, 45.0,
+             "brazes", "Springy and conductive. Non-sparking tools. Dust is toxic."),
+
+    # --- engineering plastics
+    Material("ASA", "thermoplastic", 1070, 45, 44, 2.0, 100, 85, 4, 30.0,
+             "acetone welds", "ABS that survives sunlight. Outdoor prints."),
+    Material("HIPS", "thermoplastic", 1040, 25, 22, 1.9, 100, 70, 5, 12.0,
+             "solvent welds, dissolves in limonene", "Cheap, matte. Dissolvable support."),
+    Material("PC-ABS blend", "thermoplastic", 1150, 55, 53, 2.3, 125, 100, 4, 35.0,
+             "solvent welds", "Polycarbonate toughness, ABS printability."),
+    Material("PVDF", "thermoplastic", 1780, 50, 45, 2.0, 177, 150, 3, 30.0,
+             "welds", "Chemical resistant, UV stable. Piping and coatings."),
+    Material("PSU polysulfone", "thermoplastic", 1240, 70, 69, 2.5, 185, 160, 3, 55.0,
+             "solvent welds", "Autoclavable. Steam sterilisation without hazing."),
+    Material("UHMWPE", "thermoplastic", 940, 40, 21, 0.8, 130, 80, 4, 6.0,
+             "nothing glues it", "Slipperiest solid there is. Chain guides, wear strips."),
+    Material("PET", "thermoplastic", 1380, 55, 50, 2.8, 250, 100, 4, 1.5,
+             "welds", "Bottles and film. Crystallises when heated slowly."),
+    Material("nylon 6", "thermoplastic", 1140, 70, 60, 2.6, 220, 120, 3, 8.0,
+             "welds, glue does not hold", "Tougher than PA12, absorbs more water."),
+    Material("acetal copolymer", "thermoplastic", 1410, 62, 58, 2.6, 165, 100, 5, 12.0,
+             "nothing glues it", "Delrin without the centre porosity. Machines beautifully."),
+    Material("epoxy resin cast", "thermoset", 1150, 60, 55, 3.0, 150, 100, 3, 15.0,
+             "bonds to almost anything", "Adhesive and casting. Exothermic in bulk."),
+    Material("polyurethane cast", "thermoset", 1200, 40, 35, 1.5, 120, 90, 3, 14.0,
+             "bonds to most things", "Tough castings and flexible parts."),
+
+    # --- composites, boards and fibres
+    Material("aramid kevlar composite", "composite", 1440, 500, 470, 40, 425, 180, 2, 45.0,
+             "epoxy bonds", "Takes impact without shattering. Almost uncuttable."),
+    Material("FR4 fibreglass board", "composite", 1850, 310, 290, 22, 140, 130, 3, 20.0,
+             "epoxy bonds", "PCB substrate. Dust is an irritant, cut wet."),
+    Material("OSB board", "wood", 640, 20, 18, 5, 200, 50, 4, 0.6,
+             "glues, screws", "Structural sheathing. Swells and never recovers."),
+    Material("bamboo laminate", "wood", 700, 160, 140, 20, 200, 60, 4, 4.0,
+             "glues, screws", "Stronger than most hardwood along the grain."),
+    Material("maple hardwood", "wood", 705, 108, 95, 12.6, 250, 60, 3, 6.0,
+             "glues, screws", "Hard, pale, closed grain. Chopping blocks and jigs."),
+    Material("walnut hardwood", "wood", 610, 101, 90, 11.6, 250, 60, 4, 12.0,
+             "glues, screws", "Dark and stable. Machines cleanly."),
+    Material("cork", "natural", 200, 2, 1.5, 0.02, 200, 100, 5, 12.0,
+             "contact adhesive", "Compresses without spreading sideways. Gaskets and grip."),
+
+    # --- ceramics, glass and foams
+    Material("zirconia ceramic", "ceramic", 6050, 900, 900, 210, 2715, 1500, 1, 60.0,
+             "cannot be joined by heat", "Toughest ceramic. Blades that never dull."),
+    Material("silicon carbide", "ceramic", 3100, 400, 400, 410, 2730, 1600, 1, 45.0,
+             "cannot be joined by heat", "Harder than almost everything. Abrasives, armour."),
+    Material("macor machinable ceramic", "ceramic", 2520, 94, 94, 66.9, 1000, 800, 4, 120.0,
+             "cannot be joined by heat", "The ceramic you can put in a lathe."),
+    Material("fused quartz", "glass", 2200, 48, 48, 72, 1670, 1100, 1, 40.0,
+             "fuses at temperature", "Survives thermal shock and passes UV."),
+    Material("EPS foam", "foam", 20, 0.25, 0.2, 0.003, 100, 70, 5, 4.0,
+             "glues with non-solvent adhesive", "Packing foam. Solvents dissolve it instantly."),
+    Material("XPS foam", "foam", 35, 0.45, 0.4, 0.02, 100, 75, 5, 5.0,
+             "glues with non-solvent adhesive", "Denser, smoother. Carves and sands well."),
+    Material("PU rigid foam", "foam", 40, 0.8, 0.7, 0.025, 120, 100, 4, 8.0,
+             "glues", "Structural foam. Tooling boards and cores."),
+]
+
+ALL: list[Material] = METALS + POLYMERS + OTHERS + MORE
 BY_NAME = {m.name.lower(): m for m in ALL}
 
 
