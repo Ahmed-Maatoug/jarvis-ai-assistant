@@ -29,8 +29,8 @@ export function StatusRail({
   view,
   onView,
 }: {
-  view?: 'console' | 'workshop' | 'assembly' | 'chemicals' | 'lab' | 'video' | 'skills'
-  onView?: (v: 'console' | 'workshop' | 'assembly' | 'chemicals' | 'lab' | 'video' | 'skills') => void
+  view?: 'console' | 'workshop' | 'assembly' | 'chemicals' | 'lab' | 'video' | 'games' | 'skills'
+  onView?: (v: 'console' | 'workshop' | 'assembly' | 'chemicals' | 'lab' | 'video' | 'games' | 'skills') => void
 } = {}) {
   const { t, i18n } = useTranslation()
   const { state, connected, tokensIn, tokensOut, latencyMs } = useStore()
@@ -64,7 +64,7 @@ export function StatusRail({
       <div className="flex items-center gap-6 font-mono text-[11px] text-cyan/65">
         {onView && (
           <div className="flex gap-1">
-            {(['console', 'workshop', 'assembly', 'chemicals', 'lab', 'video', 'skills'] as const).map((v) => (
+            {(['console', 'workshop', 'assembly', 'chemicals', 'lab', 'video', 'games', 'skills'] as const).map((v) => (
               <button
                 key={v}
                 onClick={() => onView(v)}
