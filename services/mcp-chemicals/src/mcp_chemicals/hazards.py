@@ -180,12 +180,70 @@ def specific_warnings(items: list[tuple[str, str]]) -> list[str]:
     return out
 
 
+#: GHS hazard statements mapped onto the classes this module reasons about.
+#: Ordered by how much the class constrains storage — a substance that is both
+#: oxidising and corrosive has to be filed under the one that decides what it
+#: may stand beside.
+_GHS_TO_CLASS = (
+    ("H271", OXIDISER), ("H272", OXIDISER), ("H270", OXIDISER),
+    ("H260", WATER_REACTIVE), ("H261", WATER_REACTIVE),
+    ("H242", PEROXIDE), ("H241", PEROXIDE), ("H240", PEROXIDE),
+    ("H314", CORROSIVE), ("H290", CORROSIVE),
+    ("H300", TOXIC), ("H301", TOXIC), ("H310", TOXIC), ("H330", TOXIC),
+    ("H331", TOXIC), ("H311", TOXIC),
+    ("H224", FLAMMABLE), ("H225", FLAMMABLE), ("H226", FLAMMABLE),
+    ("H220", FLAMMABLE), ("H221", FLAMMABLE), ("H222", FLAMMABLE),
+    ("H228", FLAMMABLE),
+)
+
+
+def classify_from_ghs(hazard_codes: list[str]) -> str:
+    """Hazard class from real GHS statements.
+
+    Far better than reading the name, because it comes from the published
+    classification rather than from whether somebody happened to call the
+    bottle "acid". Returns UNKNOWN when nothing maps, so the caller can fall
+    back rather than guess.
+    """
+    joined = " ".join(hazard_codes)
+    for code, hazard in _GHS_TO_CLASS:
+        if code in joined:
+            return hazard
+    return UNKNOWN
+
+
 def classify(name: str) -> str:
-    """Best-guess hazard class from a substance name."""
+    """Hazard class for a substance, for the purpose of storing it.
+
+    The curated hints come first and GHS second, which looks backwards until
+    you notice the two are answering different questions. GHS classifies harm
+    to a person: hydrogen peroxide is corrosive, sodium hypochlorite is
+    corrosive. This module decides what may stand on a shelf beside what, and
+    for that, peroxide and oxidiser are the answers that matter — a peroxide
+    ages into a shock-sensitive solid, which no H-code says.
+
+    So curation wins where it has an opinion, and GHS covers the enormous tail
+    it does not: any of PubChem's compounds, once looked up, instead of the
+    hundred or so names anybody thought to list.
+    """
     lowered = name.strip().lower()
+    if not lowered:
+        return UNKNOWN
+
     for hint, hazard in _NAME_HINTS:
         if hint in lowered:
             return hazard
+
+    try:
+        from mcp_substances.pubchem import cached
+
+        # Cache only. A network round trip here would put a web request behind
+        # every row of an inventory listing.
+        known = cached(lowered) or cached(name.strip())
+        if known and known.hazards:
+            return classify_from_ghs(known.hazards)
+    except Exception:  # noqa: BLE001
+        pass
     return UNKNOWN
 
 

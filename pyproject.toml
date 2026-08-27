@@ -32,6 +32,7 @@ members = [
     "services/mcp-chemicals",
     "services/mcp-messaging",
     "services/mcp-voiceid",
+    "services/mcp-substances",
     "packages/shared-py",
 ]
 # Still to come:

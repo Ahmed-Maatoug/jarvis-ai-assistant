@@ -32,6 +32,7 @@ members = [
     "mcp-reminders",
     "mcp-search",
     "mcp-selfdev",
+    "mcp-substances",
     "mcp-tasks",
     "mcp-ui",
     "mcp-video",
@@ -1104,6 +1105,21 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [{ name = "mcp", specifier = ">=1.0,<2.0" }]
+
+[[package]]
+name = "mcp-substances"
+version = "0.1.0"
+source = { editable = "services/mcp-substances" }
+dependencies = [
+    { name = "httpx" },
+    { name = "mcp" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "httpx", specifier = ">=0.27" },
+    { name = "mcp", specifier = ">=1.2.0" },
+]
 
 [[package]]
 name = "mcp-tasks"

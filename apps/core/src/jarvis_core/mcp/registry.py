@@ -115,6 +115,12 @@ _TOOL_META: dict[str, dict[str, object]] = {
     "who_is_speaking": {"risk": "low", "requires_confirmation": False},
     "known_voices": {"risk": "low", "requires_confirmation": False},
     "voice_status": {"risk": "low", "requires_confirmation": False},
+    # Knowledge, not action. Reading about a substance changes nothing.
+    "lookup_substance": {"risk": "low", "requires_confirmation": False},
+    "material_properties": {"risk": "low", "requires_confirmation": False},
+    "choose_material": {"risk": "low", "requires_confirmation": False},
+    "can_they_be_joined": {"risk": "low", "requires_confirmation": False},
+    "substances_known": {"risk": "low", "requires_confirmation": False},
 }
 
 

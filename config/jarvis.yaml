@@ -311,6 +311,10 @@ mcp:
       command: .venv/Scripts/python.exe
       args: ["-m", "mcp_voiceid.server"]
       autostart: true
+    - name: substances
+      command: .venv/Scripts/python.exe
+      args: ["-m", "mcp_substances.server"]
+      autostart: true
     # Still to come: memory, coder
 
 api:
