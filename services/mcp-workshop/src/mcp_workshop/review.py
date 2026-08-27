@@ -16,6 +16,7 @@ something the table calls wrong.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 
 
@@ -43,25 +44,53 @@ def _materials_module():
     return M
 
 
+def _tokens(text: str) -> set[str]:
+    return {t for t in text.lower().replace("-", " ").replace("/", " ").split() if len(t) > 1}
+
+
 def identify(part_name: str):
     """The material a part name is describing, if it names one.
 
-    Longest match wins: "aluminium 6061 bracket" should find the 6061 entry
-    rather than stopping at the first aluminium in the table.
+    Scored on how much of the material's name the part actually contains, not
+    on which word happens to be longest. "steel 304 pin" used to resolve to
+    steel 1018 mild, because "steel" is longer than "304" and matched first —
+    which meant the wrong alloy's numbers, and the wrong alloy named in a
+    galvanic warning. The grade is the identifying part; the family word is the
+    least identifying thing in the name.
     """
     M = _materials_module()
     lowered = part_name.lower()
-    hits = [m for m in M.ALL if m.name.lower() in lowered]
-    if hits:
-        return max(hits, key=lambda m: len(m.name))
 
-    # Then the looser way people talk: "delrin gear", "stainless plate".
-    words = [w for w in lowered.replace("-", " ").split() if len(w) > 2]
-    for word in sorted(words, key=len, reverse=True):
-        found = M.find(word)
-        if found is not None:
-            return found
-    return None
+    # A full name sitting inside the part name is unambiguous — but only on
+    # word boundaries. Plain substring matching read "PLA" out of "stainless
+    # plate", which is the kind of wrong that looks like a typo in the output
+    # and is actually the wrong material's properties.
+    exact = [
+        m for m in M.ALL
+        if re.search(rf"(?<![a-z0-9]){re.escape(m.name.lower())}(?![a-z0-9])", lowered)
+    ]
+    if exact:
+        return max(exact, key=lambda m: len(m.name))
+
+    part_tokens = _tokens(part_name)
+    if not part_tokens:
+        return None
+
+    best, best_score = None, 0.0
+    for material in M.ALL:
+        material_tokens = _tokens(material.name)
+        shared = part_tokens & material_tokens
+        if not shared:
+            continue
+        # A grade or temper — anything with a digit — identifies a material far
+        # more than its family does. "304" is worth more than "steel".
+        score = sum(2.0 if any(c.isdigit() for c in t) else 1.0 for t in shared)
+        # Prefer the material whose own name is mostly accounted for, so
+        # "stainless" does not beat "steel 304 stainless" on a tie.
+        score += len(shared) / len(material_tokens)
+        if score > best_score:
+            best, best_score = material, score
+    return best
 
 
 def review(parts: list[dict], *, service_temp: float = 0.0, load_kg: float = 0.0) -> Review:

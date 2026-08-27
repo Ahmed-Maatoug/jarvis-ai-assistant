@@ -152,3 +152,50 @@ def test_a_clean_build_says_so_rather_than_going_quiet():
 def test_a_build_naming_no_materials_says_that_plainly():
     text = render(review(parts("widget", "thing")))
     assert "No part name named a material" in text
+
+
+# --------------------------------------------- getting the right one
+
+# Two ways this quietly picked the wrong material, both of which give a part
+# the wrong numbers and name the wrong alloy in a safety warning.
+
+
+@pytest.mark.parametrize(
+    "part,expected",
+    [
+        ("steel 304 pin", "steel 304 stainless"),
+        ("steel 316 bolt", "steel 316 stainless"),
+        ("aluminium 7075 rib", "aluminium 7075-T6"),
+        ("7075 spar", "aluminium 7075-T6"),
+    ],
+)
+def test_the_grade_beats_the_family_word(part, expected):
+    # "steel 304 pin" resolved to steel 1018 mild, because "steel" is a longer
+    # word than "304" and was tried first. The grade is the identifying part.
+    assert identify(part).name == expected
+
+
+def test_a_family_word_alone_still_finds_something_sensible():
+    assert identify("mild steel bar").name == "steel 1018 mild"
+
+
+@pytest.mark.parametrize(
+    "part,not_expected",
+    [("stainless plate", "PLA"), ("copper plate", "PLA"), ("plate steel", "PLA")],
+)
+def test_a_material_name_is_not_read_out_of_the_middle_of_a_word(part, not_expected):
+    # "PLA" sits inside "plate". Substring matching turned a stainless plate
+    # into a 3D-printed one.
+    found = identify(part)
+    assert found is not None and found.name != not_expected
+
+
+def test_a_real_pla_part_is_still_found():
+    assert identify("PLA plate").name == "PLA"
+    assert identify("PLA housing").name == "PLA"
+
+
+def test_the_galvanic_warning_names_the_alloy_that_is_actually_there():
+    # The warning is only useful if it is about the right metal.
+    result = review(parts("steel 304 pin", "aluminium 6061 bracket"))
+    assert any("304" in f.message for f in result.problems)
