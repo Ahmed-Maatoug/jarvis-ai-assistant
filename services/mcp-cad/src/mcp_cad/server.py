@@ -50,6 +50,10 @@ async def list_tools() -> list[Tool]:
                 "You write the OpenSCAD yourself. Write it parametrically — put dimensions "
                 "in named variables at the top — so it can be adjusted later without a "
                 "rewrite. Use $fn=64 for smooth curves.\n\n"
+                "Declare anchors in the same call. A part built without them cannot be "
+                "assembled to anything, and coming back to add them later means "
+                "reconstructing where the features were — which is the step that gets "
+                "skipped and leaves a shape nothing attaches to.\n\n"
                 "If compilation fails you get the exact error back; fix the script and "
                 "call again. Look at the returned image to check the result matches what "
                 "was asked for before telling the user it is done."
@@ -60,6 +64,36 @@ async def list_tools() -> list[Tool]:
                     "name": {"type": "string", "description": "Short name, e.g. 'motor-bracket'."},
                     "scad": {"type": "string", "description": "Complete OpenSCAD source."},
                     "notes": {"type": "string", "description": "What it is and key dimensions."},
+                    "anchors": {
+                        "type": "array",
+                        "description": (
+                            "Where this part joins others, declared now rather than "
+                            "later. A part built without them is a shape nothing can "
+                            "be attached to. hole takes pin, slot takes tab, face "
+                            "seats on face; coordinates are the part's own, in mm, "
+                            "and the normal points outward from the feature."
+                        ),
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "name": {"type": "string"},
+                                "kind": {
+                                    "type": "string",
+                                    "enum": ["hole", "pin", "slot", "tab", "face"],
+                                },
+                                "pos": {
+                                    "type": "array", "items": {"type": "number"},
+                                    "minItems": 3, "maxItems": 3,
+                                },
+                                "normal": {
+                                    "type": "array", "items": {"type": "number"},
+                                    "minItems": 3, "maxItems": 3,
+                                },
+                                "size": {"type": "number", "description": "Diameter or width, mm."},
+                            },
+                            "required": ["name", "kind", "pos", "normal", "size"],
+                        },
+                    },
                 },
                 "required": ["name", "scad"],
             },
@@ -167,9 +201,22 @@ async def _build(name: str, scad: str, notes: str) -> list[TextContent | ImageCo
 @app.call_tool()
 async def call_tool(name: str, arguments: dict) -> list[TextContent | ImageContent]:
     if name == "build_part":
-        return await _build(
+        built = await _build(
             arguments["name"], arguments["scad"], arguments.get("notes", "")
         )
+        # Anchors go on in the same act as the build. Split across two calls,
+        # the second one is the one that gets forgotten.
+        if anchors := arguments.get("anchors"):
+            meta = _meta_path(_safe_name(arguments["name"]))
+            if meta.is_file():
+                data = json.loads(meta.read_text(encoding="utf-8"))
+                data["anchors"] = anchors
+                meta.write_text(json.dumps(data, indent=2), encoding="utf-8")
+                built.append(TextContent(
+                    type="text",
+                    text=f"{len(anchors)} anchor(s) declared — this part can be assembled.",
+                ))
+        return built
 
     if name == "build_hardware":
         from .hardware import catalogue, make

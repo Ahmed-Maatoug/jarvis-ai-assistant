@@ -147,6 +147,24 @@ async def list_tools() -> list[Tool]:
             },
         ),
         Tool(
+            name="check_fit",
+            description=(
+                "Check whether a set of parts will actually go together, before "
+                "trying to assemble them.\n\n"
+                "Reports which joints close, which nearly close and by how much, and "
+                "which parts declared anchors that mate with nothing. Use this while "
+                "designing a multi-part thing — auto_assemble tells you a part failed, "
+                "this tells you its hole is 5.2mm and the pin is 6mm."
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "parts": {"type": "array", "items": {"type": "string"}},
+                },
+                "required": ["parts"],
+            },
+        ),
+        Tool(
             name="assembly_status",
             description=(
                 "What can be assembled right now: which parts have anchors declared, "
@@ -341,6 +359,17 @@ async def call_tool(name: str, arguments: dict) -> list:
 
     if name == "exploded_view":
         return await _exploded(arguments["name"], float(arguments.get("distance", 15.0)))
+
+    if name == "check_fit":
+        from .fit import check, render
+
+        parts = [str(p) for p in arguments.get("parts", []) if str(p).strip()]
+        if len(parts) < 2:
+            return [TextContent(
+                type="text",
+                text="Give at least two parts — fit is a question about a pair.",
+            )]
+        return [TextContent(type="text", text=render(check(parts)))]
 
     if name == "assembly_status":
         rows = []
