@@ -241,6 +241,17 @@
         "HA_URL": "http://localhost:8123",
         "HA_TOKEN": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJkYjc3YzE1M2RjMTM0ZmQ5OWQ1ZDFkMjZhZTdlY2E3NCIsImlhdCI6MTc4NzY4MTk4MCwiZXhwIjoyMTAzMDQxOTgwfQ.CuH_T1L8IZQdy_JGWg1Lf6DfBD_55KEAA2PDsEPS3UI"
       }
+    },
+    "substances": {
+      "command": "C:\\Users\\thund\\jarvis\\.venv\\Scripts\\python.exe",
+      "args": [
+        "-m",
+        "mcp_substances.server"
+      ],
+      "env": {
+        "HA_URL": "http://localhost:8123",
+        "HA_TOKEN": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJkYjc3YzE1M2RjMTM0ZmQ5OWQ1ZDFkMjZhZTdlY2E3NCIsImlhdCI6MTc4NzY4MTk4MCwiZXhwIjoyMTAzMDQxOTgwfQ.CuH_T1L8IZQdy_JGWg1Lf6DfBD_55KEAA2PDsEPS3UI"
+      }
     }
   }
 }

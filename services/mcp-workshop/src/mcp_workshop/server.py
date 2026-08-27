@@ -151,6 +151,25 @@ async def list_tools() -> list[Tool]:
             },
         ),
         Tool(
+            name="review_build",
+            description=(
+                "Check whether the current build will actually work: whether the "
+                "materials suit the job, and whether any two of them can be put "
+                "together.\n\n"
+                "Materials are read from the part names, so 'aluminium bracket' and "
+                "'PLA housing' are understood. Give service_temp or load_kg when the "
+                "build has to survive something specific.\n\n"
+                "Reports what it noticed; it does not refuse a design."
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "service_temp": {"type": "number", "description": "°C the build runs at."},
+                    "load_kg": {"type": "number", "description": "kg it has to carry."},
+                },
+            },
+        ),
+        Tool(
             name="set_stock",
             description=(
                 "Set how much of a material the user actually has, replacing the current "
@@ -280,6 +299,36 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
         else:
             # add() adds to stock, so shift by the difference to reach the target.
             result = mats.add(arguments["name"], target - current, arguments.get("unit", "pcs"))
+    elif name == "review_build":
+        from .review import render, review, suggest
+
+        parts = _store().current().get("parts", [])
+        if not parts:
+            result = "Nothing on the bench to review. Add parts first."
+        else:
+            service_temp = float(arguments.get("service_temp") or 0)
+            load_kg = float(arguments.get("load_kg") or 0)
+            found = review(parts, service_temp=service_temp, load_kg=load_kg)
+            result = render(found, service_temp=service_temp, load_kg=load_kg)
+
+            # Naming a problem without an alternative leaves the user where
+            # they started, so each one comes with somewhere to go.
+            if found.problems:
+                lines = [result, "", "Alternatives:"]
+                offered: set[str] = set()
+                for finding in found.problems:
+                    material = found.identified.get(finding.part, "")
+                    if not material or material in offered:
+                        continue
+                    offered.add(material)
+                    options = suggest(material, service_temp=service_temp)
+                    if options:
+                        lines.append(
+                            f"  instead of {material}: "
+                            + ", ".join(o.name for o in options[:3])
+                        )
+                if len(lines) > 3:
+                    result = "\n".join(lines)
     else:
         result = f"[unknown tool: {name}]"
     return [TextContent(type="text", text=result)]

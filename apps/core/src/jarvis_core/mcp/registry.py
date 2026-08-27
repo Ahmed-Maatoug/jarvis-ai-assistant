@@ -121,6 +121,7 @@ _TOOL_META: dict[str, dict[str, object]] = {
     "choose_material": {"risk": "low", "requires_confirmation": False},
     "can_they_be_joined": {"risk": "low", "requires_confirmation": False},
     "substances_known": {"risk": "low", "requires_confirmation": False},
+    "review_build": {"risk": "low", "requires_confirmation": False},
 }
 
 
