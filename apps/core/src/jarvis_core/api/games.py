@@ -51,6 +51,10 @@ def _state(game) -> dict[str, Any]:
             for m in board.legal_moves
         ],
         "last": game.moves[-1] if game.moves else "",
+        # Both halves of the exchange. One turn moves twice — yours and the
+        # reply — and a board that only knows the second one animates the reply
+        # while your own move teleports.
+        "played": game.moves[-2:],
     }
 
 

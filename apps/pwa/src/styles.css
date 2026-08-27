@@ -236,3 +236,11 @@ textarea,
   user-select: text;
   -webkit-user-select: text;
 }
+
+/* A refused move shakes the board, the way a physical piece simply will not
+   go where it cannot. Short and small: this is feedback, not a complaint. */
+@keyframes wiggle {
+  0%, 100% { transform: translateX(0); }
+  25%      { transform: translateX(-5px); }
+  75%      { transform: translateX(5px); }
+}
