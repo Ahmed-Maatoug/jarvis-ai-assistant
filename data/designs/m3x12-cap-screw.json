@@ -1,0 +1,40 @@
+{
+  "name": "m3x12-cap-screw",
+  "notes": "ISO 4762 socket cap screw, M3, 12mm under head.",
+  "volume_cm3": 0.16,
+  "grams": 0.1,
+  "stl": "data\\designs\\m3x12-cap-screw.stl",
+  "built_at": "2026-08-27T19:58:31.688603+00:00",
+  "anchors": [
+    {
+      "name": "shank",
+      "kind": "pin",
+      "pos": [
+        0.0,
+        0.0,
+        -6.0
+      ],
+      "normal": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "size": 3.0
+    },
+    {
+      "name": "head_face",
+      "kind": "face",
+      "pos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "normal": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "size": 5.5
+    }
+  ]
+}

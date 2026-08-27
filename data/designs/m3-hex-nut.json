@@ -1,0 +1,40 @@
+{
+  "name": "m3-hex-nut",
+  "notes": "ISO 4032 hex nut, M3, 5.5mm across flats.",
+  "volume_cm3": 0.05,
+  "grams": 0.0,
+  "stl": "data\\designs\\m3-hex-nut.stl",
+  "built_at": "2026-08-27T19:58:33.970590+00:00",
+  "anchors": [
+    {
+      "name": "thread",
+      "kind": "hole",
+      "pos": [
+        0.0,
+        0.0,
+        1.2
+      ],
+      "normal": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "size": 3.0
+    },
+    {
+      "name": "seat",
+      "kind": "face",
+      "pos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "normal": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "size": 5.5
+    }
+  ]
+}

@@ -65,6 +65,26 @@ async def list_tools() -> list[Tool]:
             },
         ),
         Tool(
+            name="build_hardware",
+            description=(
+                "Build a piece of standard hardware from its designation, with the "
+                "anchors that let the assembler use it.\n\n"
+                "Socket cap screws, hex nuts, washers, deep-groove bearings, smooth "
+                "rod and aluminium extrusion. Nobody should have to model an M3 bolt "
+                "before it can go in an assembly.\n\n"
+                "Give the name as it is written: 'M3x12 socket cap screw', "
+                "'608 bearing', 'smooth rod 8mm'. Anything that is not standard "
+                "hardware is refused rather than invented — those want build_part."
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "designation": {"type": "string"},
+                },
+                "required": ["designation"],
+            },
+        ),
+        Tool(
             name="list_designs",
             description="List parts that have been built, with their size and weight.",
             inputSchema={"type": "object", "properties": {}},
@@ -150,6 +170,31 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent | ImageConte
         return await _build(
             arguments["name"], arguments["scad"], arguments.get("notes", "")
         )
+
+    if name == "build_hardware":
+        from .hardware import catalogue, make
+
+        part = make(str(arguments["designation"]))
+        if part is None:
+            return [TextContent(
+                type="text",
+                text=(
+                    f"{arguments['designation']!r} is not standard hardware I can "
+                    "generate, so it wants designing rather than looking up — use "
+                    "build_part.\n\nWhat I can generate:\n  "
+                    + "\n  ".join(catalogue())
+                ),
+            )]
+
+        built = await _build(part.name, part.scad, part.notes)
+        # Anchors are the whole point: without them the solver can see the part
+        # and still not know where it joins.
+        meta = _meta_path(_safe_name(part.name))
+        if meta.is_file():
+            data = json.loads(meta.read_text(encoding="utf-8"))
+            data["anchors"] = [a.as_dict() for a in part.anchors]
+            meta.write_text(json.dumps(data, indent=2), encoding="utf-8")
+        return built
 
     if name == "list_designs":
         items = []

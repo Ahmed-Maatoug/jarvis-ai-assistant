@@ -64,8 +64,13 @@ def sort_parts(names: list[str]) -> dict[str, list[str]]:
     no_anchors: list[str] = []
     not_built: list[str] = []
 
+    from mcp_cad.hardware import make
+
     for name in names:
-        slug = "".join(c for c in name if c.isalnum() or c in "-_")
+        # Standard hardware is filed under its generated name, not under what
+        # somebody typed on the bench: "M3 bolts" becomes m3x12-cap-screw.
+        part = make(name)
+        slug = part.name if part else "".join(c for c in name if c.isalnum() or c in "-_")
         count = anchors_for(slug) if slug else -1
         if count > 0:
             ready.append(slug)
@@ -74,6 +79,29 @@ def sort_parts(names: list[str]) -> dict[str, list[str]]:
         else:
             not_built.append(name)
     return {"ready": ready, "no_anchors": no_anchors, "not_built": not_built}
+
+
+async def _build_standard(names: list[str]) -> list[str]:
+    """Generate any of these that are standard hardware. Returns what was made.
+
+    Anything that is not standard is left alone rather than invented — a
+    "phone stand" wants designing, and a made-up solid in an assembly is worse
+    than an honest gap.
+    """
+    from mcp_cad.hardware import make
+    from mcp_cad.server import call_tool as cad_tool
+
+    built: list[str] = []
+    for name in names:
+        part = make(name)
+        if part is None:
+            continue
+        try:
+            await cad_tool("build_hardware", {"designation": name})
+            built.append(part.name)
+        except Exception:  # noqa: BLE001
+            log.warning("hardware.build_failed", part=name)
+    return built
 
 
 @router.post("/projects/{pid}/assemble")
@@ -88,6 +116,16 @@ async def assemble_project(pid: str) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail="there is nothing on the bench")
 
     sorted_parts = sort_parts(parts)
+
+    # Standard hardware does not want designing, it wants looking up. Reporting
+    # "M3 bolts not built yet" and stopping made the user go and model a screw
+    # that ISO specified decades ago.
+    if sorted_parts["not_built"]:
+        made = await _build_standard(sorted_parts["not_built"])
+        if made:
+            sorted_parts = sort_parts(parts)
+            sorted_parts["generated"] = made
+
     if not sorted_parts["ready"]:
         # Not an error — the bench is full, just not of things that can be
         # fitted together yet. Saying which and why is the useful answer.

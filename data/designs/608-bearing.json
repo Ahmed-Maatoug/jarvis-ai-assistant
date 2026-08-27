@@ -1,0 +1,40 @@
+{
+  "name": "608-bearing",
+  "notes": "608: 8mm bore, 22mm outside, 7mm wide.",
+  "volume_cm3": 2.31,
+  "grams": 1.4,
+  "stl": "data\\designs\\608-bearing.stl",
+  "built_at": "2026-08-27T19:58:33.039801+00:00",
+  "anchors": [
+    {
+      "name": "bore",
+      "kind": "hole",
+      "pos": [
+        0.0,
+        0.0,
+        3.5
+      ],
+      "normal": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "size": 8.0
+    },
+    {
+      "name": "outer",
+      "kind": "face",
+      "pos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "normal": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "size": 22.0
+    }
+  ]
+}

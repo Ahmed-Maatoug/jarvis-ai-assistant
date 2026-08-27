@@ -96,3 +96,79 @@ def test_both_a_check_and_an_action_exist():
     paths = {r.path for r in W.router.routes}
     assert "/api/workshop/projects/{pid}/assemble" in paths
     assert "/api/workshop/projects/{pid}/assemblable" in paths
+
+
+# ------------------------------------------------- standard hardware
+
+# The bench said "M3 bolts not built yet" and stopped, which sent someone off
+# to model a screw that ISO specified decades ago. Standard hardware does not
+# want designing; it wants looking up.
+
+
+@pytest.mark.parametrize(
+    "written,expected",
+    [
+        ("M3x12 socket cap screw", "m3x12-cap-screw"),
+        ("M3×16 socket cap screw", "m3x16-cap-screw"),
+        ("M2.5x8 cap screw", "m2.5x8-cap-screw"),
+        ("M4 hex nut", "m4-hex-nut"),
+        ("M5 washer", "m5-washer"),
+        ("608 bearing", "608-bearing"),
+        ("smooth rod 8mm", "rod-8mm"),
+    ],
+)
+def test_hardware_is_recognised_however_it_is_written(written, expected):
+    from mcp_cad.hardware import make
+
+    part = make(written)
+    assert part is not None and part.name == expected
+
+
+def test_a_thread_size_is_not_truncated_at_the_decimal():
+    # "M2.5x8" matched only the 2, which is a different screw and the kind of
+    # wrong that assembles quietly.
+    from mcp_cad.hardware import make
+
+    assert make("M2.5x8 cap screw").anchors[0].size == 2.5
+
+
+def test_a_screw_is_a_pin_so_it_goes_through_a_hole():
+    from mcp_cad.hardware import make
+
+    shank = make("M3x12 socket cap screw").anchors[0]
+    assert shank.kind == "pin"
+    assert shank.size == 3.0
+
+
+def test_a_bearing_bore_is_a_hole_that_takes_its_shaft():
+    from mcp_cad.hardware import make
+
+    bore = next(a for a in make("608 bearing").anchors if a.name == "bore")
+    assert bore.kind == "hole"
+    assert bore.size == 8.0  # a 608 takes an 8mm shaft
+
+
+def test_a_rod_matches_the_bearing_it_belongs_in():
+    from mcp_cad.hardware import make
+
+    rod = make("smooth rod 8mm")
+    bearing = make("608 bearing")
+    pin = rod.anchors[0]
+    bore = next(a for a in bearing.anchors if a.name == "bore")
+    assert pin.kind == "pin" and bore.kind == "hole"
+    assert pin.size == bore.size
+
+
+def test_something_that_needs_designing_is_refused_not_invented():
+    # A made-up solid in an assembly is worse than an honest gap.
+    from mcp_cad.hardware import make
+
+    for described in ("phone stand", "web shooter frame", "widget", ""):
+        assert make(described) is None
+
+
+def test_bench_parts_are_looked_up_under_their_generated_name(designs):
+    # "M3 bolts" is filed as m3x12-cap-screw, so the bench name alone would
+    # never find it.
+    designs("m3x12-cap-screw", 2)
+    assert W.sort_parts(["M3 bolts"])["ready"] == ["m3x12-cap-screw"]
