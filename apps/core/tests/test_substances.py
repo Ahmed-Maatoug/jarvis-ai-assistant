@@ -255,3 +255,116 @@ def test_classification_never_reaches_the_network():
     source = inspect.getsource(hazards.classify)
     assert "cached" in source
     assert "lookup(" not in source
+
+
+# ------------------------------------------- disagreeing reporting groups
+
+# Water shaped this. PubChem repeats the GHS field once per reporting group and
+# the groups disagree: 1866 of 1876 companies said not classified, ten said
+# irritant, and because the percentage shown is the share *within* a group, the
+# ten read as "100%". Scanning the record made water a skin and eye irritant —
+# a false alarm in a safety tool, which teaches people to ignore the real ones.
+
+
+def _record(*blocks: list[str]) -> dict:
+    """A PUG-View record carrying one GHS field per block."""
+    return {
+        "Record": {
+            "Section": [{
+                "TOCHeading": "GHS Classification",
+                "Information": [
+                    {
+                        "Name": "GHS Hazard Statements",
+                        "Value": {"StringWithMarkup": [{"String": s} for s in block]},
+                    }
+                    for block in blocks
+                ],
+            }]
+        }
+    }
+
+
+def test_a_dissenting_minority_does_not_classify_a_substance():
+    s = P.Substance(name="water")
+    P._read_ghs(_record(
+        ["Not Classified",
+         "Reported as not meeting GHS hazard criteria by 1866 of 1876 companies"],
+        ["H315 (100%): Causes skin irritation",
+         "H319 (100%): Causes serious eye irritation"],
+        ["Not Classified", "Reported as not meeting GHS hazard criteria by 1 of 1 companies"],
+    ), s)
+    assert s.hazards == []
+    assert s.signal == ""
+
+
+def test_a_dissenting_minority_does_not_win_on_being_listed_last():
+    # Order in the record must not decide the answer.
+    s = P.Substance(name="water")
+    P._read_ghs(_record(
+        ["H315 (100%): Causes skin irritation"],
+        ["Not Classified",
+         "Reported as not meeting GHS hazard criteria by 1866 of 1876 companies"],
+    ), s)
+    assert s.hazards == []
+
+
+def test_a_real_classification_still_lands():
+    s = P.Substance(name="acetone")
+    P._read_ghs(_record(
+        ["H225: Highly Flammable liquid and vapor [Danger Flammable liquids]",
+         "H319: Causes serious eye irritation [Warning Serious eye damage]"],
+    ), s)
+    assert any(h.startswith("H225") for h in s.hazards)
+    assert s.signal == ""  # no Signal field in this stub
+
+
+def test_the_majority_classifying_beats_a_minority_saying_otherwise():
+    s = P.Substance(name="something")
+    P._read_ghs(_record(
+        ["H314: Causes severe skin burns",
+         "Reported by 900 of 1000 companies"],
+        ["Not Classified", "Reported as not meeting GHS hazard criteria by 100 of 1000 companies"],
+    ), s)
+    assert any(h.startswith("H314") for h in s.hazards)
+
+
+def test_duplicate_codes_across_groups_are_reported_once():
+    s = P.Substance(name="thing")
+    P._read_ghs(_record(
+        ["H225: Highly flammable"],
+        ["H225: Highly flammable liquid and vapour"],
+    ), s)
+    assert len([h for h in s.hazards if h.startswith("H225")]) == 1
+
+
+def test_danger_outranks_warning_when_sources_disagree():
+    record = _record(["H314: Causes severe skin burns"])
+    record["Record"]["Section"][0]["Information"].extend([
+        {"Name": "Signal", "Value": {"StringWithMarkup": [{"String": "Warning"}]}},
+        {"Name": "Signal", "Value": {"StringWithMarkup": [{"String": "Danger"}]}},
+    ])
+    s = P.Substance(name="thing")
+    P._read_ghs(record, s)
+    assert s.signal == "Danger"
+
+
+def test_a_record_with_no_ghs_field_leaves_the_substance_unclassified():
+    s = P.Substance(name="thing")
+    P._read_ghs({"Record": {"Section": []}}, s)
+    assert s.hazards == [] and s.signal == ""
+
+
+@pytest.mark.skipif(not online(), reason="PubChem unreachable")
+def test_water_is_not_reported_as_hazardous(tmp_path, monkeypatch):
+    monkeypatch.setattr(P, "CACHE", tmp_path / "water.db")
+    water = P.lookup("water")
+    assert water.hazards == []
+    assert water.signal == ""
+
+
+@pytest.mark.skipif(not online(), reason="PubChem unreachable")
+def test_something_genuinely_flammable_still_says_so(tmp_path, monkeypatch):
+    monkeypatch.setattr(P, "CACHE", tmp_path / "eth.db")
+    ethanol = P.lookup("ethanol")
+    assert ethanol.signal == "Danger"
+    assert any("H225" in h for h in ethanol.hazards)

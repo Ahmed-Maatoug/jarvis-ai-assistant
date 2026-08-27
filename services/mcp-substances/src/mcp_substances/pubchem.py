@@ -165,6 +165,99 @@ def _sections(record: dict, heading: str) -> list[dict]:
     return out
 
 
+def _fields(record: dict, wanted: str) -> list[list[str]]:
+    """Each block of a named field, kept as separate blocks.
+
+    PubChem repeats the field once per reporting group, and the groups
+    disagree. Flattening them loses the only thing that resolves the
+    disagreement: which group is bigger.
+    """
+    found: list[list[str]] = []
+
+    def walk(sections: list[dict]) -> None:
+        for section in sections:
+            for info in section.get("Information", []):
+                if info.get("Name") == wanted:
+                    block = [
+                        item["String"]
+                        for item in info.get("Value", {}).get("StringWithMarkup", [])
+                        if item.get("String")
+                    ]
+                    if block:
+                        found.append(block)
+            walk(section.get("Section", []))
+
+    walk(record.get("Record", {}).get("Section", []))
+    return found
+
+
+def _read_ghs(record: dict, substance: Substance) -> None:
+    """Pull the classification out of the field that holds it.
+
+    Water is the case that shaped this. Its record carries three blocks: one
+    saying not classified by 1866 of 1876 companies, one listing H315/H319/H335
+    at "100%", and one more saying not classified by 1 of 1. The percentage is
+    the share *within* a reporting group, so the ten dissenting companies read
+    as unanimous — which is how scanning the record made water an irritant.
+
+    So the groups are weighed against each other by how many companies each
+    speaks for. A statement only stands if more companies classified the
+    substance than declined to.
+    """
+    blocks = _fields(record, "GHS Hazard Statements")
+    if not blocks:
+        return
+
+    unclassified_reports = 0
+    classified_reports = 0
+    statements: list[tuple[str, str]] = []
+
+    for block in blocks:
+        joined = " ".join(block)
+        counts = re.search(r"by\s+([\d,]+)\s+of\s+([\d,]+)\s+compan", joined)
+        agreeing = int(counts.group(1).replace(",", "")) if counts else 1
+        total = int(counts.group(2).replace(",", "")) if counts else 1
+
+        if "not classified" in joined.lower():
+            unclassified_reports += agreeing
+            # The rest of that same total classified it somehow.
+            classified_reports += max(0, total - agreeing) if counts else 0
+            continue
+
+        classified_reports += agreeing
+        for line in block:
+            if match := re.match(r"\s*(H\d{3}[A-Za-z+]*)\s*(?:\([^)]*\))?\s*:?\s*(.*)", line):
+                statements.append((match.group(1), match.group(2).strip()))
+
+    if unclassified_reports > classified_reports:
+        return
+
+    seen: set[str] = set()
+    for code, text in statements:
+        if code in seen:
+            continue
+        seen.add(code)
+        substance.hazards.append(f"{code}: {text}"[:120])
+
+    if not substance.hazards:
+        return
+
+    for block in _fields(record, "Signal"):
+        for signal in block:
+            word = signal.strip()
+            if word == "Danger":
+                substance.signal = "Danger"
+            elif word == "Warning" and not substance.signal:
+                substance.signal = "Warning"
+
+    substance.ghs = sorted({
+        code
+        for block in _fields(record, "Pictogram(s)")
+        for line in block
+        for code in re.findall(r"GHS0\d", line)
+    })
+
+
 def lookup(name: str, *, refresh: bool = False) -> Substance:
     """Everything known about one substance.
 
@@ -217,20 +310,7 @@ def lookup(name: str, *, refresh: bool = False) -> Substance:
                         break
 
         if ghs := _get(client, f"{VIEW}/{substance.cid}/JSON?heading=GHS+Classification"):
-            blob = json.dumps(ghs.json())
-            # H-statements come with their text attached; keep the pairing.
-            statements = re.findall(r"(H\d{3}[A-Za-z]*)\s*[:(]?\s*([^\"\\]{0,90})", blob)
-            seen: set[str] = set()
-            for code, text in statements:
-                if code in seen:
-                    continue
-                seen.add(code)
-                substance.hazards.append(f"{code}: {text.strip(' :;-')}"[:110])
-            substance.ghs = sorted({
-                word for word in re.findall(r"GHS0\d", blob)
-            })
-            if match := re.search(r"\"(Danger|Warning)\"", blob):
-                substance.signal = match.group(1)
+            _read_ghs(ghs.json(), substance)
 
     remember(query, substance)
     return substance

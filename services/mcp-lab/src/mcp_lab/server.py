@@ -181,6 +181,19 @@ async def list_tools() -> list[Tool]:
             },
         ),
         Tool(
+            name="review_formulation",
+            description=(
+                "Look up what is actually in the open formulation and say what "
+                "handling it demands.\n\n"
+                "Pulls the published GHS classification and physical properties for "
+                "each substance from PubChem, so this reports what is documented "
+                "rather than what sounds right. Says plainly when a substance has no "
+                "published classification, which is not the same as safe.\n\n"
+                "Use before making or testing anything unfamiliar."
+            ),
+            inputSchema={"type": "object", "properties": {}},
+        ),
+        Tool(
             name="delete_formulation",
             description="Remove a recipe from the bench.",
             inputSchema={
@@ -405,6 +418,33 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
             return [TextContent(type="text", text=f"No formulation called {arguments['name']}.")]
         form.path.unlink(missing_ok=True)
         return [TextContent(type="text", text=f"Removed {form.name}.")]
+
+    if name == "review_formulation":
+        from .safety_review import render, review
+
+        form = _store().current()
+        if form is None:
+            return [TextContent(type="text", text="No formulation open. Make or open one first.")]
+        chemicals = form.chemicals()
+        if not chemicals:
+            return [TextContent(type="text", text="Nothing in this formulation yet.")]
+
+        # Lookups hit the network on a cache miss, so they go to a thread
+        # rather than stalling the server for the length of six web requests.
+        result = await asyncio.to_thread(review, list(chemicals))
+        text = render(result)
+
+        # The class-based pairing check still has the last word: it is what
+        # knows an acid must not meet a cyanide, which no single substance's
+        # own classification says.
+        if form.warnings:
+            text += "\n\nCombination:\n" + "\n".join(f"  {w}" for w in form.warnings)
+        if result.worst == "danger":
+            text += (
+                "\n\nSomething here is classified as a danger in its own right, "
+                "before anything is mixed. Read the lines above before opening a bottle."
+            )
+        return [TextContent(type="text", text=text)]
 
     return [TextContent(type="text", text=f"[unknown tool: {name}]")]
 
