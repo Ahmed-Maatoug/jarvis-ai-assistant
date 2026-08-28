@@ -78,31 +78,72 @@ class ProactiveEngine:
                 if not self._listeners:
                     continue  # nothing is listening; hold everything
 
-                due = await asyncio.to_thread(store.due)
-                if not due:
-                    continue
-
-                quiet = self.in_quiet_hours()
-                ready = [
-                    r for r in due if not quiet or r.get("category") in URGENT_CATEGORIES
-                ]
-                if not ready:
-                    continue
-
-                # A pile of overdue items becomes one sentence, not five.
-                if len(ready) > MAX_ANNOUNCED_AT_ONCE:
-                    await self._announce_batch(ready)
-                    for r in ready:
-                        await asyncio.to_thread(store.mark_fired, r["id"])
-                    continue
-
-                for reminder in ready:
-                    await self._announce(reminder)
-                    await asyncio.to_thread(store.mark_fired, reminder["id"])
+                # Reminders and routines each get a turn, and each is guarded
+                # on its own. They used to share one try block whose `continue`
+                # statements skipped the routines whenever no reminder happened
+                # to be due, which is almost always.
+                await self._run_reminders(store)
+                await self._run_routines()
             except asyncio.CancelledError:
                 return
             except Exception as exc:  # noqa: BLE001
                 log.warning("proactive.tick_failed", error=str(exc)[:200])
+
+    async def _run_reminders(self, store) -> None:
+        due = await asyncio.to_thread(store.due)
+        if not due:
+            return
+
+        quiet = self.in_quiet_hours()
+        ready = [r for r in due if not quiet or r.get("category") in URGENT_CATEGORIES]
+        if not ready:
+            return
+
+        # A pile of overdue items becomes one sentence, not five.
+        if len(ready) > MAX_ANNOUNCED_AT_ONCE:
+            await self._announce_batch(ready)
+            for r in ready:
+                await asyncio.to_thread(store.mark_fired, r["id"])
+            return
+
+        for reminder in ready:
+            await self._announce(reminder)
+            await asyncio.to_thread(store.mark_fired, reminder["id"])
+
+    async def _run_routines(self) -> None:
+        """Anything Jarvis does on a schedule rather than on request."""
+        from .routines import get_book
+
+        book = get_book()
+        for routine in book.due():
+            if self.in_quiet_hours() and not routine.urgent:
+                # Not held for later: a briefing delivered six hours late is
+                # not the same briefing. It is skipped and the clock moves on.
+                book.mark_ran(routine)
+                continue
+            try:
+                speech = await routine.action()
+                routine.last_error = ""
+            except Exception as exc:  # noqa: BLE001
+                routine.last_error = str(exc)[:200]
+                log.warning("routine.failed", routine=routine.id, error=routine.last_error)
+                book.mark_ran(routine)
+                continue
+
+            book.mark_ran(routine)
+            if not speech:
+                # Nothing worth saying. Saying so anyway is how a briefing
+                # becomes something you learn to talk over.
+                continue
+
+            log.info("routine.spoke", routine=routine.id, category=routine.category)
+            await self._fan_out({
+                "kind": "routine",
+                "id": routine.id,
+                "category": routine.category,
+                "speech": speech,
+                "detail": speech,
+            })
 
     async def _announce(self, reminder: dict[str, Any]) -> None:
         payload = {

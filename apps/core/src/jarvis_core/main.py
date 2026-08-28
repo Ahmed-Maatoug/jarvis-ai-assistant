@@ -11,7 +11,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import logging as jlog
-from .api import arena as arena_api, games as games_api, workshop_to_assembly, admin as admin_api
+from .api import arena as arena_api, games as games_api, routines as routines_api, workshop_to_assembly, admin as admin_api
 from .api import assembly as assembly_api
 from .api import lab as lab_api
 from .api import skills as skills_api
@@ -82,6 +82,7 @@ def build_app(env, cfg: JarvisConfig, safety: SafetyConfig) -> tuple[FastAPI, Or
     app.include_router(workshop_to_assembly.router)
     app.include_router(games_api.router)
     app.include_router(arena_api.router)
+    app.include_router(routines_api.router)
     app.include_router(skills_api.router)
     app.include_router(assembly_api.router)
     app.include_router(ui_api.router)
