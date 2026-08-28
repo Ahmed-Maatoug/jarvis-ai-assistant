@@ -11,17 +11,31 @@
 
 let ctx: AudioContext | null = null
 
-/* Browsers refuse to start audio until the user has touched the page, so the
-   context is created on the first move rather than at import. */
-function audio(): AudioContext | null {
+/* Browsers refuse to start audio outside a user gesture, and a gesture means
+   the handler itself — not an effect that runs after a fetch it triggered. A
+   context created there is born suspended and every sound is silently dropped,
+   which is exactly how this failed the first time.
+
+   So unlock() is called from the click, and audio() only ever uses what that
+   established. */
+function make(): AudioContext | null {
   if (typeof window === 'undefined') return null
-  if (!ctx) {
-    const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-    if (!Ctor) return null
-    ctx = new Ctor()
-  }
-  if (ctx.state === 'suspended') void ctx.resume()
-  return ctx
+  const Ctor =
+    window.AudioContext ??
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+  return Ctor ? new Ctor() : null
+}
+
+export function unlock(): void {
+  if (!ctx) ctx = make()
+  if (ctx?.state === 'suspended') void ctx.resume()
+}
+
+function audio(): AudioContext | null {
+  if (!ctx) ctx = make()
+  // Still worth trying: a tab that was backgrounded suspends the context again.
+  if (ctx?.state === 'suspended') void ctx.resume()
+  return ctx && ctx.state === 'running' ? ctx : ctx
 }
 
 interface Tone {
