@@ -280,7 +280,10 @@ class Orchestrator:
 
     async def _dispatch_tool(
         self, tc: ToolCall, turn_id: str, on_confirm: ConfirmCallback | None
-    ) -> tuple[str, bool]:
+    ) -> tuple[str | list[dict], bool]:
+        """Run one tool call. Text comes back as a string; a tool that returns
+        an image comes back as content blocks, so the model can see it rather
+        than read its base64."""
         tools = {t.name: t for t in self.registry.all_tools()}
         spec = tools.get(tc.name)
         if not spec:
@@ -352,10 +355,36 @@ class Orchestrator:
                 session_id=self.session_id,
                 turn_id=turn_id,
                 kind="tool_call",
-                payload={"tool": tc.name, "args": tc.input, "is_error": is_error, "result_preview": result_text[:500]},
+                payload={"tool": tc.name, "args": tc.input, "is_error": is_error,
+                         "result_preview": _preview(result_text)},
             )
         )
         return result_text, is_error
+
+def _preview(result: object) -> str:
+    """A short, readable trace of a tool result for the audit log.
+
+    Slicing the raw value would put half a megabyte of base64 into the audit
+    database every time somebody takes a screenshot, and the log exists to be
+    read by a person.
+    """
+    if isinstance(result, str):
+        return result[:500]
+    if isinstance(result, list):
+        parts = []
+        for block in result:
+            kind = block.get("type") if isinstance(block, dict) else "?"
+            if kind == "text":
+                parts.append(str(block.get("text", ""))[:200])
+            elif kind == "image":
+                source = block.get("source", {}) if isinstance(block, dict) else {}
+                size = len(str(source.get("data", "")))
+                parts.append(f"<image {source.get('media_type', '?')}, {size} b64 chars>")
+            else:
+                parts.append(f"<{kind}>")
+        return " ".join(parts)[:500]
+    return str(result)[:500]
+
 
     def _build_system_blocks(self, locale: str) -> list[SystemBlock]:
         # Rebuilt per turn so a fact stored mid-conversation (like your name)

@@ -66,16 +66,42 @@ class MCPClient:
     def tools(self) -> list[MCPToolRef]:
         return list(self._tools)
 
-    async def call(self, name: str, args: dict[str, Any]) -> tuple[str, bool]:
+    async def call(self, name: str, args: dict[str, Any]) -> tuple[str | list[dict[str, Any]], bool]:
+        """Run a tool and return its result in a form the model can use.
+
+        Text comes back as a string, which is what nearly every tool returns
+        and what the rest of the pipeline expects.
+
+        An image has to come back as a block. Falling through to `str(c)` turns
+        a screenshot into a Python repr of its own base64 — roughly a quarter
+        of a million tokens of characters that the model reads as text and
+        cannot see. mcp-pc-control was already careful to return a real image
+        block; this is where that care was being undone.
+        """
         assert self._session is not None
         result = await self._session.call_tool(name, args or {})
-        parts: list[str] = []
+
+        blocks: list[dict[str, Any]] = []
+        has_image = False
         for c in result.content:
-            if hasattr(c, "text"):
-                parts.append(c.text)
+            data = getattr(c, "data", None)
+            mime = getattr(c, "mimeType", None)
+            if getattr(c, "type", "") == "image" and data and mime:
+                has_image = True
+                blocks.append({
+                    "type": "image",
+                    "source": {"type": "base64", "media_type": mime, "data": data},
+                })
+            elif hasattr(c, "text"):
+                blocks.append({"type": "text", "text": c.text})
             else:
-                parts.append(str(c))
-        return "\n".join(parts), bool(result.isError)
+                blocks.append({"type": "text", "text": str(c)})
+
+        if not has_image:
+            # The overwhelmingly common case, kept as a plain string so nothing
+            # downstream has to care that blocks exist.
+            return "\n".join(b["text"] for b in blocks), bool(result.isError)
+        return blocks, bool(result.isError)
 
     async def stop(self) -> None:
         await self._stack.aclose()
