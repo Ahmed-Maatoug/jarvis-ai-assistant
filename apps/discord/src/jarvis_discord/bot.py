@@ -75,6 +75,7 @@ class Jarvis(discord.Bot):
         self.owner_id = int(os.environ.get("DISCORD_OWNER_ID") or 0)
         self._stop = asyncio.Event()
         self._pump: asyncio.Task | None = None
+        self._relay: asyncio.Task | None = None
         self._speaking = asyncio.Lock()
         self.can_hear = False
         #: Requests from other people waiting on Ahmed's yes or no.
@@ -85,6 +86,10 @@ class Jarvis(discord.Bot):
 
     async def on_ready(self) -> None:
         log.info("connected as %s", self.user)
+        # Started here rather than in __init__: there is no running loop until
+        # the gateway is up, and a task created before it has nowhere to run.
+        if self._relay is None or self._relay.done():
+            self._relay = asyncio.create_task(self.relay_announcements())
         if not self.reads_text:
             log.info(
                 "plain-text chat is off. Use /join, /leave and /ask. To type "
@@ -407,6 +412,56 @@ class Jarvis(discord.Bot):
         client = getattr(guild, "voice_client", None)
         if client is not None and client.is_connected() and text:
             await self.say(client, text)
+
+    async def say_anywhere(self, text: str) -> bool:
+        """Speak into whichever voice channel Jarvis happens to be in.
+
+        Announcements do not come from a guild — a reminder or a morning
+        briefing has no channel attached — so the one live voice connection is
+        found rather than looked up.
+        """
+        for guild in self.guilds:
+            client = getattr(guild, "voice_client", None)
+            if client is not None and client.is_connected():
+                await self.say(client, text)
+                return True
+        return False
+
+    async def relay_announcements(self) -> None:
+        """Say things core decided to say, in the call.
+
+        Jarvis cannot hear a voice channel — Discord's end-to-end encryption
+        closed that door and no amount of care here reopens it. What he can do
+        is be present in it: everything he says anywhere else now arrives in
+        the call, so the people sitting in it hear the reminder, the briefing
+        and the answer to the question somebody asked at the PC.
+
+        A separate connection from `ask_core`, because that one stops reading
+        at "final" and would swallow anything that arrived between requests.
+        """
+        while not self.is_closed():
+            client = CoreClient(self.core_url)
+            try:
+                await client.connect()
+                async for message in client.listen():
+                    if message.get("type") != "task_done":
+                        continue
+                    speech = (message.get("speech") or "").strip()
+                    if not speech:
+                        continue
+                    if await self.say_anywhere(speech):
+                        log.info("relayed to voice: %s", speech[:80])
+            except asyncio.CancelledError:
+                await client.close()
+                return
+            except Exception as exc:  # noqa: BLE001
+                # Core restarting is normal and not worth a stack trace every
+                # time; the loop simply waits and reconnects.
+                log.info("announcement relay reconnecting (%s)", str(exc)[:120])
+            finally:
+                with contextlib.suppress(Exception):
+                    await client.close()
+            await asyncio.sleep(5)
 
     async def say(self, voice, text: str) -> None:
         """Speak into the channel, one utterance at a time.

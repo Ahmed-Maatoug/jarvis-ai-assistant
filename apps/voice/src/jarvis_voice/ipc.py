@@ -26,6 +26,25 @@ class CoreClient:
             await self._ws.close()
             self._ws = None
 
+    async def listen(self, wants_audio: bool = False) -> AsyncIterator[dict[str, Any]]:
+        """Yield whatever core says unprompted, for as long as the socket lives.
+
+        `send_user` stops reading at "final", so anything arriving between
+        requests is never seen. A surface that wants reminders, briefings and
+        greetings needs a connection that does nothing but listen — which is
+        exactly what the console already does on its own socket.
+
+        `wants_audio` is off by default: a caller that synthesises its own
+        speech wants the words, not a stream it would then have to discard.
+        """
+        assert self._ws is not None, "connect() first"
+        await self._ws.send(json.dumps({"type": "hello", "wants_audio": wants_audio}))
+        async for raw in self._ws:
+            try:
+                yield json.loads(raw)
+            except json.JSONDecodeError:
+                continue
+
     async def send_user(
         self, text: str, locale: str = "en", said_by: str = ""
     ) -> AsyncIterator[dict[str, Any]]:
