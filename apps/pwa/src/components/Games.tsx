@@ -342,30 +342,34 @@ function Chess({ onBack }: { onBack: () => void }) {
           ‹ GAMES
         </button>
         <span className="tracking-hud text-[11px] text-cyan/60">CHESS</span>
-        {idle ? (
-          <>
-            <select
-              value={colour} onChange={(e) => setColour(e.target.value as 'white' | 'black')}
-              className="hud-clip min-h-9 border border-cyan/25 bg-[#04141b] px-2 text-[11px] text-cyan-100 outline-none">
-              <option value="white">play white</option>
-              <option value="black">play black</option>
-            </select>
-            <label className="flex items-center gap-2 text-[11px] text-cyan/55">
-              level
-              <input type="range" min={1} max={10} value={level}
-                onChange={(e) => setLevel(Number(e.target.value))} className="w-32 accent-cyan" />
-              <span className="w-4 font-mono text-cyan">{level}</span>
-            </label>
-          </>
-        ) : (
-          <span className="font-mono text-[11px] text-cyan/50">
-            {state.human} · level {state.level} ·{' '}
+        {/* Always visible. Hiding these once a game starts means the only way
+            back to them is to finish the game — and pressing New game then
+            silently reuses whatever was chosen last, which is how the controls
+            appeared to have been removed. They take effect on the next New
+            game rather than mid-play. */}
+        <select
+          value={colour} onChange={(e) => setColour(e.target.value as 'white' | 'black')}
+          className="hud-clip min-h-9 border border-cyan/25 bg-[#04141b] px-2 text-[11px] text-cyan-100 outline-none">
+          <option value="white">play white</option>
+          <option value="black">play black</option>
+        </select>
+        <label className="flex items-center gap-2 text-[11px] text-cyan/55">
+          level
+          <input type="range" min={1} max={10} value={level}
+            onChange={(e) => setLevel(Number(e.target.value))} className="w-32 accent-cyan" />
+          <span className="w-4 font-mono text-cyan">{level}</span>
+        </label>
+
+        {!idle && (
+          <span className="font-mono text-[11px] text-cyan/45">
+            playing {state.human} · level {state.level} ·{' '}
             <span className={state.humans_turn ? 'text-cyan' : 'text-cyan/40'}>
               {state.humans_turn ? 'your move' : 'thinking…'}
             </span>
             {state.check && <span className="text-[#ff4d6a]"> · CHECK</span>}
           </span>
         )}
+
         <button onClick={start} disabled={busy}
           className="tracking-hud hud-clip min-h-9 border border-gold/50 px-4 text-[11px] font-semibold text-gold transition hover:bg-gold/15 disabled:opacity-40">
           {idle ? 'Start' : 'New game'}
