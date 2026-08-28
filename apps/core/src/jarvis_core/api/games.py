@@ -11,6 +11,7 @@ blunder and it belongs to the engine.
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
@@ -116,8 +117,12 @@ async def play(body: dict[str, Any]) -> dict[str, Any]:
     from mcp_games.speech import spoken as say_aloud
 
     return {
-        "said": said,
+        # Both readable. The move list beside the panel keeps the compact
+        # notation, so a player sees "Knight to f3" next to "Nf3" on the same
+        # move and picks the mapping up without being taught it.
+        "said": say_aloud(said),
         "spoken": say_aloud(said),
+        "notation": said,
         "notable": notable,
         "verdict": verdict,
         **_state(game),
@@ -130,11 +135,38 @@ def _is_diagram(line: str) -> bool:
 
 
 @router.get("/chess/hint")
-async def hint() -> dict[str, str]:
-    from mcp_games.server import call_tool
+async def hint() -> dict[str, Any]:
+    """What to play, in words and as two squares.
 
-    result = await call_tool("hint", {})
-    return {"said": "\n".join(b.text for b in result if getattr(b, "text", ""))}
+    The squares are the useful half. A hint that only says "I would play Nf3"
+    leaves you hunting the board for which knight, which is most of the work
+    it was meant to save.
+    """
+    import chess
+
+    from mcp_games import engine as E
+    from mcp_games.speech import spoken as say_aloud
+
+    game = _chess().load()
+    if game is None:
+        raise HTTPException(status_code=404, detail="no game in progress")
+
+    board = game.board
+    if board.is_game_over():
+        return {"said": "The game is over.", "spoken": "The game is over."}
+
+    _, pv = await asyncio.to_thread(E.evaluate, board)
+    if not pv:
+        return {"said": "Nothing to suggest here.", "spoken": "Nothing to suggest here."}
+
+    best = pv[0]
+    said = f"I would play {board.san(best)}. The line runs {board.variation_san(pv[:4])}."
+    return {
+        "said": say_aloud(said),
+        "spoken": say_aloud(said),
+        "from": chess.square_name(best.from_square),
+        "to": chess.square_name(best.to_square),
+    }
 
 
 @router.get("/chess/review")

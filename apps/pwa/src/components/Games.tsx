@@ -131,6 +131,8 @@ function Chess({ onBack }: { onBack: () => void }) {
   const [solid, setSolid] = useState(true)   // 3D by default; it is the better board
   const [drag, setDrag] = useState<{ square: Square; x: number; y: number } | null>(null)
   const [hover, setHover] = useState<Square | null>(null)
+  // The suggested move, shown on the board. Cleared as soon as one is made.
+  const [hintMove, setHintMove] = useState<{ from: Square; to: Square } | null>(null)
   // Shown while the server is answering. Cleared by its reply.
   const [guess, setGuess] = useState<Record<Square, string> | null>(null)
   const [guessMove, setGuessMove] = useState<string>('')
@@ -251,6 +253,7 @@ function Chess({ onBack }: { onBack: () => void }) {
 
   const send = async (move: string) => {
     setBusy(true)
+    setHintMove(null)
     // Land it now; the server's answer replaces this in a moment.
     setGuess(playLocally(truth, move.slice(0, 2), move.slice(2, 4)))
     setGuessMove(move)
@@ -378,7 +381,11 @@ function Chess({ onBack }: { onBack: () => void }) {
           <button
             onClick={async () => {
               const r = await fetch('/api/games/chess/hint').catch(() => null)
-              if (r?.ok) setSaid((await r.json()).said)
+              if (!r?.ok) return
+              const h = await r.json()
+              setSaid(h.said)
+              if (h.from && h.to) setHintMove({ from: h.from, to: h.to })
+              void speak(h.spoken || h.said)
             }}
             disabled={!playable}
             className="tracking-hud hud-clip min-h-9 border border-cyan/25 px-3 text-[11px] text-cyan/70 transition hover:border-cyan disabled:opacity-30">
@@ -415,6 +422,8 @@ function Chess({ onBack }: { onBack: () => void }) {
                 targets={targets}
                 lastFrom={lastFrom}
                 lastTo={lastTo}
+                hintFrom={hintMove?.from}
+                hintTo={hintMove?.to}
                 onSquare={(square) => {
                   unlock()
                   if (!playable) return
@@ -454,7 +463,11 @@ function Chess({ onBack }: { onBack: () => void }) {
                       onPointerDown={(e) => onPointerDown(square, e)}
                       className={`relative ${dark ? 'bg-[#071c25]' : 'bg-[#0d2f3d]'} ${
                         wasLast ? 'after:absolute after:inset-0 after:bg-cyan/10' : ''
-                      } ${hover === square ? 'ring-2 ring-inset ring-cyan/50' : ''}`}>
+                      } ${hover === square ? 'ring-2 ring-inset ring-cyan/50' : ''} ${
+                        square === hintMove?.from || square === hintMove?.to
+                          ? 'ring-2 ring-inset ring-[#6be0ad]'
+                          : ''
+                      }`}>
                       {file === files[0] && (
                         <span className="absolute left-1 top-0.5 font-mono text-[10px] text-cyan/20">{rank}</span>
                       )}

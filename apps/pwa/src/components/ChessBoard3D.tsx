@@ -263,7 +263,7 @@ function DragLayer({
 
 export default function ChessBoard3D({
   board, ids, files, ranks, selected, targets, lastFrom, lastTo,
-  onSquare, onDrag, canLift,
+  hintFrom, hintTo, onSquare, onDrag, canLift,
 }: {
   board: Record<string, string>
   ids: Record<string, number>
@@ -273,6 +273,8 @@ export default function ChessBoard3D({
   targets: Set<string>
   lastFrom?: string
   lastTo?: string
+  hintFrom?: string
+  hintTo?: string
   onSquare: (square: string) => void
   onDrag: (from: string, to: string) => void
   canLift: (square: string) => boolean
@@ -356,6 +358,20 @@ export default function ChessBoard3D({
           )
         }),
       )}
+
+      {[hintFrom, hintTo].filter(Boolean).map((square) => {
+        const col = files.indexOf((square as string)[0])
+        const row = ranks.indexOf(Number((square as string)[1]))
+        if (col < 0 || row < 0) return null
+        return (
+          <mesh key={`h-${square}`} position={[col - 3.5, 0.03, row - 3.5]} rotation={[-Math.PI / 2, 0, 0]}>
+            <ringGeometry args={[0.43, 0.49, 40]} />
+            {/* The same green the move list uses for a best move, so the two
+                agree without anything having to explain the connection. */}
+            <meshBasicMaterial color="#6be0ad" transparent opacity={0.85} side={THREE.DoubleSide} />
+          </mesh>
+        )
+      })}
 
       {/* Rings float above the surface: on a 3D board a tinted square is hidden
           behind whatever is standing in front of it. */}
