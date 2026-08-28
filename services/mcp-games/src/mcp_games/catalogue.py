@@ -33,6 +33,7 @@ class Title:
     #: How the board itself looks.
     #:   checker - alternating dark and light squares
     #:   grid    - stones on the intersections of drawn lines
+    #:   lines   - marks inside cells, lines drawn between them
     #:   slots   - a standing frame with holes in it
     board: str
     #: What the two sides are called, in the order first player then second.
@@ -112,7 +113,9 @@ TITLES: tuple[Title, ...] = (
               "to see what a fork is.",
         rules=tictactoe.RULES,
         input="cell",
-        board="grid",
+        # Marks go inside the cells, so the lines run between them. Gomoku's
+        # stones go on the intersections, which is a different board.
+        board="lines",
         sides=("crosses", "noughts"),
         length="under a minute",
     ),

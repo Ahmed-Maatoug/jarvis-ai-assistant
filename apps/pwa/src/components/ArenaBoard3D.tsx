@@ -15,7 +15,12 @@ import * as THREE from 'three'
    another appearing — the same mistake that made the chess board teleport,
    and worth avoiding once rather than twice. */
 
-export type Style = 'checker' | 'grid' | 'slots'
+export type Style = 'checker' | 'grid' | 'lines' | 'slots'
+
+/* How thick a drawn line is, in board squares. Thin enough to be a line,
+   thick enough to survive being a couple of pixels on a fifteen-by-fifteen
+   board seen at an angle. */
+const LINE = 0.045
 
 interface Palette {
   first: string
@@ -305,10 +310,15 @@ function Board({
       />
       <Environment preset="night" />
 
-      {/* The slab the game sits on. */}
+      {/* The slab the game sits on.
+
+          Its top face has to end up below the play surface. The box is 0.3
+          deep, so a centre at -0.06 puts the top at +0.09 — above the squares
+          at 0.01 and the grid lines at 0.012, which it then hides completely.
+          That is what a board with no visible squares looks like. */}
       <mesh
         receiveShadow
-        position={standing ? [0, 0, -0.16] : [0, -0.06, 0]}
+        position={standing ? [0, 0, -0.16] : [0, -0.16, 0]}
         rotation={standing ? [0, 0, 0] : [-Math.PI / 2, 0, 0]}
       >
         <boxGeometry args={[cols + 0.6, rows + 0.6, 0.3]} />
@@ -330,23 +340,38 @@ function Board({
           )
         })}
 
-      {style === 'grid' && (
+      {(style === 'grid' || style === 'lines') && (
         <>
-          <mesh position={standing ? [0, 0, 0] : [0, 0.005, 0]} rotation={standing ? [0, 0, 0] : [-Math.PI / 2, 0, 0]} receiveShadow>
+          <mesh position={[0, 0.005, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
             <planeGeometry args={[cols, rows]} />
             <meshStandardMaterial color="#08222c" roughness={0.9} />
           </mesh>
-          {/* Lines through the cell centres, which is where the stones go. */}
-          {Array.from({ length: rows }, (_, r) => (
-            <mesh key={`r${r}`} position={[0, 0.012, r - (rows - 1) / 2]} rotation={[-Math.PI / 2, 0, 0]}>
-              <planeGeometry args={[cols - 1, 0.02]} />
-              <meshBasicMaterial color="#1d5f74" />
+
+          {/* Two different boards, and the difference is not cosmetic.
+
+              Gomoku stones sit on the intersections, so its lines run through
+              the cell centres. A cross or a nought sits inside a cell, so its
+              lines run between them — the familiar hash. Drawing one the other
+              way round leaves the pieces sitting on the lines instead of in
+              the boxes, which is what made this board look like nothing. */}
+          {Array.from({ length: style === 'grid' ? rows : rows - 1 }, (_, r) => (
+            <mesh
+              key={`r${r}`}
+              position={[0, 0.02, style === 'grid' ? r - (rows - 1) / 2 : r + 1 - rows / 2]}
+              rotation={[-Math.PI / 2, 0, 0]}
+            >
+              <planeGeometry args={[style === 'grid' ? cols - 1 : cols - 0.2, LINE]} />
+              <meshBasicMaterial color="#2f9fbe" />
             </mesh>
           ))}
-          {Array.from({ length: cols }, (_, c) => (
-            <mesh key={`c${c}`} position={[c - (cols - 1) / 2, 0.012, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-              <planeGeometry args={[0.02, rows - 1]} />
-              <meshBasicMaterial color="#1d5f74" />
+          {Array.from({ length: style === 'grid' ? cols : cols - 1 }, (_, c) => (
+            <mesh
+              key={`c${c}`}
+              position={[style === 'grid' ? c - (cols - 1) / 2 : c + 1 - cols / 2, 0.02, 0]}
+              rotation={[-Math.PI / 2, 0, 0]}
+            >
+              <planeGeometry args={[LINE, style === 'grid' ? rows - 1 : rows - 0.2]} />
+              <meshBasicMaterial color="#2f9fbe" />
             </mesh>
           ))}
         </>
