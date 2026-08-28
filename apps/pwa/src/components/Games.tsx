@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { endSound, illegalSound, soundFor, startSound, unlock } from '../chess-sound'
+import ChessBoard3D from './ChessBoard3D'
 
 /* The games section.
 
@@ -72,6 +73,43 @@ function captured(board: Record<Square, string>) {
   return { ...gone, edge: score(gone.white) - score(gone.black) }
 }
 
+/* Play a move on the local board, so the piece lands the instant it is
+   dropped rather than after the round trip.
+
+   The server is only three hundred milliseconds away, but direct manipulation
+   has no tolerance for that: you release a piece, it springs back to where it
+   started, and then teleports to the destination. It reads as lag at any
+   speed, because the thing you did was undone in front of you.
+
+   This is an approximation that the server's answer overwrites a moment later.
+   Castling and promotion are handled because they are visible; en passant is
+   left to be corrected, since a pawn lingering for a third of a second is a
+   smaller wrong than the alternative. */
+function playLocally(board: Record<Square, string>, from: Square, to: Square) {
+  const next = { ...board }
+  const piece = next[from]
+  if (!piece) return board
+  delete next[from]
+
+  const isPawn = piece.toLowerCase() === 'p'
+  const isKing = piece.toLowerCase() === 'k'
+  const rank = Number(to[1])
+
+  next[to] = isPawn && (rank === 8 || rank === 1)
+    ? (piece === 'P' ? 'Q' : 'q')      // promotion is a queen unless told otherwise
+    : piece
+
+  if (isKing && Math.abs(FILES.indexOf(from[0]) - FILES.indexOf(to[0])) === 2) {
+    // Castling: the rook has to come too, or the board shows a king that
+    // teleported past a rook still sitting in the corner.
+    const kingside = FILES.indexOf(to[0]) > FILES.indexOf(from[0])
+    const rookFrom = `${kingside ? 'h' : 'a'}${rank}`
+    const rookTo = `${kingside ? 'f' : 'd'}${rank}`
+    if (next[rookFrom]) { next[rookTo] = next[rookFrom]; delete next[rookFrom] }
+  }
+  return next
+}
+
 const VERDICT_STYLE: Record<string, string> = {
   blunder: 'text-[#ff4d6a]', mistake: 'text-[#ffa53d]', inaccuracy: 'text-[#ffd24d]',
   best: 'text-[#6be0ad]', checkmate: 'text-[#6be0ad]', fine: 'text-cyan/45',
@@ -89,8 +127,12 @@ export default function Games() {
   const [colour, setColour] = useState<'white' | 'black'>('white')
   const [shake, setShake] = useState(false)
   const [muted, setMuted] = useState(false)
+  const [solid, setSolid] = useState(true)   // 3D by default; it is the better board
   const [drag, setDrag] = useState<{ square: Square; x: number; y: number } | null>(null)
   const [hover, setHover] = useState<Square | null>(null)
+  // Shown while the server is answering. Cleared by its reply.
+  const [guess, setGuess] = useState<Record<Square, string> | null>(null)
+  const [guessMove, setGuessMove] = useState<string>('')
   const boardRef = useRef<HTMLDivElement>(null)
   const previous = useRef<Record<Square, string>>({})
 
@@ -100,7 +142,8 @@ export default function Games() {
   }, [])
   useEffect(() => { void refresh() }, [refresh])
 
-  const board = useMemo(() => (state.fen ? readFen(state.fen) : {}), [state.fen])
+  const truth = useMemo(() => (state.fen ? readFen(state.fen) : {}), [state.fen])
+  const board = guess ?? truth
   const taken = useMemo(() => captured(board), [board])
 
   /* Identity, so a piece can be animated. Keyed by square, the key changes the
@@ -131,13 +174,18 @@ export default function Games() {
         delete held[a]
       }
     }
+    if (guessMove) {
+      const a = guessMove.slice(0, 2)
+      const b = guessMove.slice(2, 4)
+      if (held[a] !== undefined) { delete held[b]; held[b] = held[a]; delete held[a] }
+    }
     for (const square of Object.keys(board)) {
       if (held[square] === undefined) held[square] = nextId.current++
     }
     for (const square of Object.keys(held)) if (!board[square]) delete held[square]
     ids.current = held
     return held
-  }, [board, state.moves, state.played])
+  }, [board, state.moves, state.played, guessMove])
 
   useEffect(() => {
     const before = previous.current
@@ -172,14 +220,19 @@ export default function Games() {
 
   const send = async (move: string) => {
     setBusy(true)
+    // Land it now; the server's answer replaces this in a moment.
+    setGuess(playLocally(truth, move.slice(0, 2), move.slice(2, 4)))
+    setGuessMove(move)
     const res = await fetch('/api/games/chess/move', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ move }),
     }).catch(() => null)
     if (res?.ok) {
       const data: State = await res.json()
+      setGuess(null); setGuessMove('')
       setState(data); setSaid(data.said ?? '')
     } else {
+      setGuess(null); setGuessMove('')
       setSaid('That move is not legal here.')
       if (!muted) illegalSound()
       setShake(true); setTimeout(() => setShake(false), 320)
@@ -190,8 +243,9 @@ export default function Games() {
   const legalFrom = new Set((state.legal ?? []).map((m) => m.from))
   const active = drag?.square ?? from
   const targets = new Set((state.legal ?? []).filter((m) => m.from === active).map((m) => m.to))
-  const lastFrom = state.last?.slice(0, 2)
-  const lastTo = state.last?.slice(2, 4)
+  const shown = guessMove || state.last || ''
+  const lastFrom = shown.slice(0, 2)
+  const lastTo = shown.slice(2, 4)
 
   const flipped = state.human === 'black'
   const ranks = flipped ? [1, 2, 3, 4, 5, 6, 7, 8] : [8, 7, 6, 5, 4, 3, 2, 1]
@@ -290,8 +344,12 @@ export default function Games() {
             Hint
           </button>
         )}
+        <button onClick={() => setSolid((v) => !v)}
+          className="tracking-hud hud-clip ml-auto min-h-9 border border-cyan/25 px-3 text-[11px] text-cyan/70 transition hover:border-cyan">
+          {solid ? '3D' : '2D'}
+        </button>
         <button onClick={() => { unlock(); setMuted((m) => !m) }}
-          className="tracking-hud hud-clip ml-auto min-h-9 border border-cyan/20 px-3 text-[11px] text-cyan/50 transition hover:border-cyan/50">
+          className="tracking-hud hud-clip min-h-9 border border-cyan/20 px-3 text-[11px] text-cyan/50 transition hover:border-cyan/50">
           {muted ? 'SOUND OFF' : 'SOUND ON'}
         </button>
       </div>
@@ -305,6 +363,25 @@ export default function Games() {
         </div>
 
         <div className="flex min-h-0 flex-1 items-center justify-center">
+          {solid ? (
+            <div className={`h-full w-full ${shake ? 'animate-[wiggle_0.3s_ease-in-out]' : ''}`}>
+              <ChessBoard3D
+                board={board}
+                files={files}
+                ranks={ranks}
+                selected={active}
+                targets={targets}
+                lastFrom={lastFrom}
+                lastTo={lastTo}
+                onSquare={(square) => {
+                  unlock()
+                  if (!playable) return
+                  if (from && targets.has(square)) { void send(`${from}${square}`); return }
+                  setFrom(legalFrom.has(square) ? square : null)
+                }}
+              />
+            </div>
+          ) : (
           <div
             ref={boardRef}
             onPointerMove={onPointerMove}
@@ -398,6 +475,7 @@ export default function Games() {
               </div>
             )}
           </div>
+          )}
         </div>
 
         <div className="flex min-h-0 w-80 shrink-0 flex-col gap-3">
