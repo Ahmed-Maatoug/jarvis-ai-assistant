@@ -1,0 +1,49 @@
+{
+  "name": "untitled-build",
+  "parts": [
+    "m3x12-cap-screw"
+  ],
+  "base": "m3x12-cap-screw",
+  "placements": [
+    {
+      "part": "m3x12-cap-screw",
+      "mated_to": null,
+      "via": null,
+      "rot": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "pos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mate_axis": [
+        0.0,
+        0.0,
+        1.0
+      ]
+    }
+  ],
+  "unplaced": [],
+  "steps": [
+    "1. Start with m3x12-cap-screw \u2014 this is the base."
+  ],
+  "volume_cm3": 0.16,
+  "grams": 0.1,
+  "stl": "data\\assemblies\\untitled-build.stl",
+  "built_at": "2026-08-28T13:43:35.239059+00:00"
+}

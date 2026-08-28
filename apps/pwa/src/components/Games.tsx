@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { endSound, illegalSound, soundFor, startSound, unlock } from '../chess-sound'
 import ChessBoard3D from './ChessBoard3D'
+import Arena from './Arena'
 
 /* The games section.
 
@@ -600,43 +601,44 @@ interface Title {
   blurb: string
   glyph: string
   ready: boolean
+  /* Roughly how long a game runs, so the hub can say what you are committing
+     to before you open it. */
+  length?: string
 }
 
-const TITLES: Title[] = [
-  {
-    id: 'chess',
-    name: 'CHESS',
-    glyph: '♞',
-    ready: true,
-    blurb: 'Full engine behind it. Jarvis judges every move and says why, out loud.',
-  },
-  {
-    id: 'checkers',
-    name: 'CHECKERS',
-    glyph: '⛀',
-    ready: false,
-    blurb: 'Forced captures make it sharper than it looks.',
-  },
-  {
-    id: 'go',
-    name: 'GO',
-    glyph: '⚫',
-    ready: false,
-    blurb: 'Nineteen by nineteen. Commentary here needs a different engine.',
-  },
-  {
-    id: 'reversi',
-    name: 'REVERSI',
-    glyph: '◐',
-    ready: false,
-    blurb: 'Every move flips the board. Easy to learn, hard to read.',
-  },
-]
+//: Chess is listed by hand because it is the one game with its own engine,
+//: its own board and its own endpoints. Everything else comes from the
+//: server's catalogue, so a new game appears here by being registered there.
+const CHESS: Title = {
+  id: 'chess',
+  name: 'CHESS',
+  glyph: '♞',
+  ready: true,
+  blurb: 'Stockfish behind it. Jarvis judges every move and says why, out loud.',
+  length: '15-40 min',
+}
 
 export default function Games() {
   const [open, setOpen] = useState<string | null>(null)
+  const [titles, setTitles] = useState<Title[]>([CHESS])
+
+  useEffect(() => {
+    void (async () => {
+      const r = await fetch('/api/games/play/catalogue').catch(() => null)
+      if (!r?.ok) return
+      const { titles: found } = await r.json()
+      setTitles([
+        CHESS,
+        ...found.map((t: { id: string; name: string; glyph: string; blurb: string; length: string }) => ({
+          id: t.id, name: t.name, glyph: t.glyph, blurb: t.blurb,
+          length: t.length, ready: true,
+        })),
+      ])
+    })()
+  }, [])
 
   if (open === 'chess') return <Chess onBack={() => setOpen(null)} />
+  if (open) return <Arena game={open} onBack={() => setOpen(null)} />
 
   return (
     <div className="pointer-events-auto absolute inset-0 z-20 flex flex-col bg-[#02090d]/95 backdrop-blur-sm">
@@ -648,7 +650,7 @@ export default function Games() {
       </div>
 
       <div className="grid min-h-0 flex-1 auto-rows-min grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-4 overflow-y-auto p-5 pb-32">
-        {TITLES.map((title) => (
+        {titles.map((title) => (
           <button
             key={title.id}
             onClick={() => title.ready && setOpen(title.id)}
@@ -669,6 +671,9 @@ export default function Games() {
               )}
             </div>
             <p className="text-[12px] leading-relaxed text-cyan/45">{title.blurb}</p>
+            {title.length && (
+              <span className="tracking-hud mt-auto text-[9px] text-cyan/30">{title.length}</span>
+            )}
           </button>
         ))}
       </div>

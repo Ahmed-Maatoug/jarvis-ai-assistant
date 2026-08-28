@@ -132,6 +132,9 @@ _TOOL_META: dict[str, dict[str, object]] = {
     "review_game": {"risk": "low", "requires_confirmation": False},
     "hint": {"risk": "low", "requires_confirmation": False},
     "games_status": {"risk": "low", "requires_confirmation": False},
+    "list_games": {"risk": "low", "requires_confirmation": False},
+    "new_game": {"risk": "low", "requires_confirmation": False},
+    "game_move": {"risk": "low", "requires_confirmation": False},
 }
 
 
