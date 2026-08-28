@@ -136,6 +136,36 @@ export default function Games() {
   const boardRef = useRef<HTMLDivElement>(null)
   const previous = useRef<Record<Square, string>>({})
 
+  /* Say it out loud, in Jarvis's own voice.
+
+     The board talks to its own REST route rather than through the
+     orchestrator, which is right — a move should not cost a model turn — but
+     it means nothing reaches the speech pipeline on its own. So the commentary
+     is sent to the same /api/tts the rest of the console uses, character layer
+     and all.
+
+     Only when it is notable. Speaking every verdict aloud is the wallpaper
+     problem again, and worse out loud than on screen. */
+  const voice = useRef<HTMLAudioElement | null>(null)
+  const speak = useCallback(async (text: string) => {
+    if (!text.trim() || muted) return
+    try {
+      const body = new URLSearchParams({ text: text.slice(0, 400), locale: 'en' })
+      const res = await fetch('/api/tts', { method: 'POST', body })
+      if (!res.ok) return
+      const url = URL.createObjectURL(await res.blob())
+      voice.current?.pause()
+      const audio = new Audio(url)
+      voice.current = audio
+      audio.volume = 0.9
+      // Revoked on end, or a long game leaks a blob per move.
+      audio.onended = () => URL.revokeObjectURL(url)
+      await audio.play().catch(() => undefined)
+    } catch {
+      /* Speech is an enhancement; losing it must not interrupt the game. */
+    }
+  }, [muted])
+
   const refresh = useCallback(async () => {
     const res = await fetch('/api/games/chess').catch(() => null)
     if (res?.ok) setState(await res.json())
@@ -231,6 +261,7 @@ export default function Games() {
       const data: State = await res.json()
       setGuess(null); setGuessMove('')
       setState(data); setSaid(data.said ?? '')
+      if (data.notable) void speak(data.said ?? '')
     } else {
       setGuess(null); setGuessMove('')
       setSaid('That move is not legal here.')
@@ -367,6 +398,7 @@ export default function Games() {
             <div className={`h-full w-full ${shake ? 'animate-[wiggle_0.3s_ease-in-out]' : ''}`}>
               <ChessBoard3D
                 board={board}
+                ids={placement}
                 files={files}
                 ranks={ranks}
                 selected={active}
@@ -379,6 +411,17 @@ export default function Games() {
                   if (from && targets.has(square)) { void send(`${from}${square}`); return }
                   setFrom(legalFrom.has(square) ? square : null)
                 }}
+                onDrag={(a, b) => {
+                  unlock()
+                  if (!playable) return
+                  if (targets.has(b) || (state.legal ?? []).some((m) => m.from === a && m.to === b)) {
+                    void send(`${a}${b}`)
+                  } else {
+                    setFrom(null)
+                  }
+                }}
+                canLift={(square) => playable && legalFrom.has(square)}
+                legal={state.legal ?? []}
               />
             </div>
           ) : (
