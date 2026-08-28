@@ -98,7 +98,10 @@ def _describe_loss(before: chess.Board, after: chess.Board, reply: chess.Move | 
         taken = after.piece_at(reply.to_square)
         # An en-passant capture has no piece on the target square.
         name = PIECE_NAMES[taken.piece_type] if taken else "pawn"
-        return f"{after.san(reply)} takes the {name}"
+        # "wins the knight" rather than "takes the knight": the notation
+        # already contains the capture, and read aloud "Qxg5" expands to
+        # "Queen takes g five", which made the sentence say takes twice.
+        return f"{after.san(reply)} wins the {name}"
     if after.gives_check(reply):
         return f"{after.san(reply)} is check"
     return f"{after.san(reply)} is strong"

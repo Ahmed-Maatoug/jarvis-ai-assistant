@@ -109,8 +109,15 @@ async def play(body: dict[str, Any]) -> dict[str, Any]:
 
     verdict = game.notes[-1] if game.notes else {}
     log.info("chess.move", move=move, label=verdict.get("label", ""), notable=notable)
+
+    # Two versions of the same sentence. The written one keeps the notation,
+    # which is what a move list is for; the spoken one expands it, because
+    # "Qxc5" read aloud is "kyoo ex see five" and teaches nobody anything.
+    from mcp_games.speech import spoken as say_aloud
+
     return {
         "said": said,
+        "spoken": say_aloud(said),
         "notable": notable,
         "verdict": verdict,
         **_state(game),

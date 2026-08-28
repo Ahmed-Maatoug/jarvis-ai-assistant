@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
-import { ContactShadows, OrbitControls } from '@react-three/drei'
+import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 
 /* The board in three dimensions, in the same language as the assembly and lab
@@ -22,39 +22,58 @@ const DARK = '#14607d'
 
 /* Profiles as [radius, height] from the base up.
 
-   The first set were all the same blob at a glance: the difference between a
-   bishop and a queen was two hundredths of a unit, which reads as nothing on
-   a board seen from across a desk. These are drawn with real waists, collars
-   and separated heads, so the silhouettes differ before the details do. */
+   Drawn from a Staunton set rather than invented. A real piece has four things
+   a turned blob does not: a wide flared foot, a tight collar above it, a long
+   tapering stem, and a distinct head. Getting those proportions right is what
+   makes a bishop read as a bishop from across a desk — the details on top only
+   confirm what the silhouette already said.
+
+   Heights are deliberate too. A pawn is roughly half a king; if everything is
+   nearly the same height the board reads as a field of pegs. */
 const PROFILES: Record<string, [number, number][]> = {
   p: [
-    [0.30, 0], [0.30, 0.06], [0.24, 0.09], [0.15, 0.13],
-    [0.12, 0.30], [0.20, 0.35], [0.20, 0.38], [0.14, 0.41],
-    [0.17, 0.46], [0.15, 0.55], [0, 0.60],
+    [0.00, 0], [0.31, 0], [0.31, 0.045], [0.27, 0.075],   // flared foot
+    [0.19, 0.11], [0.155, 0.15],                          // collar
+    [0.105, 0.30], [0.125, 0.35],                         // stem, slight swell
+    [0.185, 0.385], [0.185, 0.405], [0.135, 0.425],       // saucer
+    [0.165, 0.50], [0.135, 0.565], [0.00, 0.60],          // ball head
   ],
   r: [
-    [0.32, 0], [0.32, 0.07], [0.26, 0.11], [0.19, 0.16],
-    [0.19, 0.55], [0.26, 0.60], [0.30, 0.64], [0.30, 0.80],
-    [0.24, 0.80], [0.24, 0.74], [0, 0.74],
+    [0.00, 0], [0.345, 0], [0.345, 0.05], [0.30, 0.085],
+    [0.215, 0.125], [0.185, 0.17],
+    [0.175, 0.50], [0.195, 0.545],
+    [0.275, 0.585], [0.275, 0.615], [0.245, 0.635],       // castle rim
+    [0.245, 0.70], [0.00, 0.70],
   ],
   n: [
-    [0.32, 0], [0.32, 0.07], [0.26, 0.11], [0.19, 0.17],
-    [0.18, 0.48], [0.23, 0.55], [0.21, 0.62], [0.12, 0.70], [0, 0.74],
+    [0.00, 0], [0.345, 0], [0.345, 0.05], [0.30, 0.085],
+    [0.215, 0.125], [0.185, 0.17],
+    [0.165, 0.40], [0.185, 0.46],                         // chest
+    [0.145, 0.56], [0.115, 0.62], [0.00, 0.64],
   ],
   b: [
-    [0.32, 0], [0.32, 0.07], [0.26, 0.11], [0.18, 0.17],
-    [0.14, 0.52], [0.24, 0.60], [0.22, 0.65], [0.13, 0.70],
-    [0.17, 0.80], [0.14, 0.92], [0.07, 0.98], [0, 1.02],
+    [0.00, 0], [0.335, 0], [0.335, 0.05], [0.29, 0.085],
+    [0.205, 0.125], [0.175, 0.17],
+    [0.125, 0.50], [0.155, 0.545],
+    [0.225, 0.585], [0.225, 0.605], [0.155, 0.635],       // collar under mitre
+    [0.185, 0.72], [0.155, 0.82], [0.075, 0.90],          // mitre
+    [0.055, 0.935], [0.075, 0.965], [0.00, 1.00],         // finial
   ],
   q: [
-    [0.36, 0], [0.36, 0.08], [0.29, 0.13], [0.20, 0.19],
-    [0.16, 0.62], [0.27, 0.72], [0.25, 0.78], [0.16, 0.84],
-    [0.24, 0.96], [0.24, 1.04], [0.10, 1.10], [0, 1.16],
+    [0.00, 0], [0.375, 0], [0.375, 0.055], [0.325, 0.095],
+    [0.235, 0.14], [0.205, 0.19],
+    [0.145, 0.60], [0.175, 0.65],
+    [0.255, 0.70], [0.255, 0.725], [0.185, 0.755],        // collar
+    [0.235, 0.86], [0.245, 0.955],                        // flared crown
+    [0.185, 0.985], [0.075, 1.02], [0.00, 1.06],
   ],
   k: [
-    [0.36, 0], [0.36, 0.08], [0.29, 0.13], [0.20, 0.19],
-    [0.17, 0.68], [0.28, 0.78], [0.26, 0.84], [0.17, 0.90],
-    [0.25, 1.02], [0.25, 1.10], [0.12, 1.14], [0.08, 1.18], [0, 1.20],
+    [0.00, 0], [0.375, 0], [0.375, 0.055], [0.325, 0.095],
+    [0.235, 0.14], [0.205, 0.19],
+    [0.15, 0.66], [0.18, 0.715],
+    [0.26, 0.765], [0.26, 0.79], [0.19, 0.82],            // collar
+    [0.235, 0.925], [0.245, 1.01],                        // crown
+    [0.19, 1.045], [0.13, 1.07], [0.00, 1.09],
   ],
 }
 
@@ -84,6 +103,12 @@ function Piece({
     if (!g) return
     const want = new THREE.Vector3(target[0], target[1] + (lifted ? 0.34 : 0), target[2])
     if (!started.current) { g.position.copy(want); started.current = true; return }
+    if (g.position.distanceToSquared(want) < 1e-6) {
+      // Close enough is arrived. A lerp only approaches, so without this a
+      // settled piece keeps twitching and the shadow redraws for ever.
+      g.position.copy(want)
+      return
+    }
     g.position.lerp(want, Math.min(1, delta * 12))
   })
 
@@ -106,22 +131,51 @@ function Piece({
 
       {/* The knight is the one piece a lathe cannot describe — spun around its
           axis it is just another bishop. The head is what makes it readable. */}
+      {/* The knight's head. A lathe spins a silhouette around its axis, so it
+          can only ever make something symmetrical — the one piece that is not
+          has to be built. Muzzle, skull, ear and mane, kept blocky because a
+          smooth horse at this size reads as a blob. */}
       {kind === 'n' && (
-        <group position={[0, 0.62, 0]} rotation={[0, 0, 0]}>
-          <mesh position={[0.09, 0.09, 0]} rotation={[0, 0, -0.45]} castShadow>
-            <boxGeometry args={[0.34, 0.19, 0.19]} />
+        <group position={[0, 0.60, 0]} rotation={[0, -0.25, 0]}>
+          <mesh position={[0, 0.10, 0.01]} rotation={[0.18, 0, 0]} castShadow>
+            <boxGeometry args={[0.22, 0.24, 0.26]} />
             {material}
           </mesh>
-          <mesh position={[-0.05, 0.16, 0]} rotation={[0, 0, 0.3]} castShadow>
-            <boxGeometry args={[0.14, 0.2, 0.17]} />
+          <mesh position={[0.015, 0.135, 0.20]} rotation={[0.55, 0, 0]} castShadow>
+            <boxGeometry args={[0.185, 0.145, 0.24]} />
+            {material}
+          </mesh>
+          <mesh position={[0, 0.085, 0.30]} rotation={[0.2, 0, 0]} castShadow>
+            <boxGeometry args={[0.155, 0.115, 0.10]} />
+            {material}
+          </mesh>
+          <mesh position={[0, 0.155, -0.10]} rotation={[-0.35, 0, 0]} castShadow>
+            <boxGeometry args={[0.20, 0.20, 0.14]} />
+            {material}
+          </mesh>
+          <mesh position={[0.06, 0.245, 0.02]} rotation={[0, 0, -0.2]} castShadow>
+            <coneGeometry args={[0.045, 0.11, 6]} />
+            {material}
+          </mesh>
+          <mesh position={[-0.06, 0.245, 0.02]} rotation={[0, 0, 0.2]} castShadow>
+            <coneGeometry args={[0.045, 0.11, 6]} />
             {material}
           </mesh>
         </group>
       )}
 
+      {/* The slit in the bishop's mitre. Cut in dark, because subtracting
+          geometry costs a CSG pass and a thin dark wedge reads the same. */}
+      {kind === 'b' && (
+        <mesh position={[0, 0.80, 0.10]} rotation={[0.35, 0, 0]}>
+          <boxGeometry args={[0.028, 0.16, 0.09]} />
+          <meshStandardMaterial color="#04141b" roughness={0.9} />
+        </mesh>
+      )}
+
       {/* A cross on the king, so king and queen are not the same tower. */}
       {kind === 'k' && (
-        <group position={[0, 1.26, 0]}>
+        <group position={[0, 1.07, 0]}>
           <mesh castShadow><boxGeometry args={[0.06, 0.22, 0.06]} />{material}</mesh>
           <mesh position={[0, 0.05, 0]} castShadow><boxGeometry args={[0.16, 0.06, 0.06]} />{material}</mesh>
         </group>
@@ -129,7 +183,7 @@ function Piece({
 
       {/* Points around the queen's crown. */}
       {kind === 'q' && (
-        <group position={[0, 1.14, 0]}>
+        <group position={[0, 1.01, 0]}>
           {[0, 1, 2, 3, 4].map((i) => {
             const a = (i / 5) * Math.PI * 2
             return (
@@ -144,7 +198,7 @@ function Piece({
 
       {/* Battlements on the rook. */}
       {kind === 'r' && (
-        <group position={[0, 0.78, 0]}>
+        <group position={[0, 0.695, 0]}>
           {[0, 1, 2, 3].map((i) => {
             const a = (i / 4) * Math.PI * 2 + Math.PI / 4
             return (
@@ -251,7 +305,12 @@ export default function ChessBoard3D({
       <hemisphereLight args={['#7fd4ff', '#04141b', 0.5]} />
       <directionalLight
         position={[5, 12, 5]} intensity={2.1} castShadow
-        shadow-mapSize={[1024, 1024]}
+        shadow-mapSize={[2048, 2048]}
+        /* Without a bias the board shadows itself in a moiré that shimmers
+           whenever anything moves. normalBias handles the curved lathes,
+           which self-shadow worst of all. */
+        shadow-bias={-0.0006}
+        shadow-normalBias={0.035}
         shadow-camera-left={-7} shadow-camera-right={7}
         shadow-camera-top={7} shadow-camera-bottom={-7}
       />
@@ -340,8 +399,6 @@ export default function ChessBoard3D({
         files={files} ranks={ranks} dragging={Boolean(held)}
         onMove={setOver} onDrop={finish}
       />
-
-      <ContactShadows position={[0, 0.006, 0]} opacity={0.45} scale={12} blur={2.4} far={4} />
 
       <OrbitControls
         enablePan={false}

@@ -35,6 +35,7 @@ interface State {
   last?: string
   said?: string
   notable?: boolean
+  spoken?: string
   verdict?: Note
 }
 
@@ -118,7 +119,7 @@ const MARK: Record<string, string> = {
   blunder: '??', mistake: '?', inaccuracy: '?!', best: '!', checkmate: '#',
 }
 
-export default function Games() {
+function Chess({ onBack }: { onBack: () => void }) {
   const [state, setState] = useState<State>({ started: false })
   const [from, setFrom] = useState<Square | null>(null)
   const [said, setSaid] = useState('')
@@ -261,7 +262,8 @@ export default function Games() {
       const data: State = await res.json()
       setGuess(null); setGuessMove('')
       setState(data); setSaid(data.said ?? '')
-      if (data.notable) void speak(data.said ?? '')
+      // The spoken form expands the notation; the panel keeps it dense.
+      if (data.notable) void speak(data.spoken || data.said || '')
     } else {
       setGuess(null); setGuessMove('')
       setSaid('That move is not legal here.')
@@ -335,6 +337,10 @@ export default function Games() {
   return (
     <div className="pointer-events-auto absolute inset-0 z-20 flex flex-col bg-[#02090d]/95 backdrop-blur-sm">
       <div className="flex flex-wrap items-center gap-3 border-b border-cyan/15 px-5 pb-3 pt-[4.5rem]">
+        <button onClick={onBack}
+          className="tracking-hud hud-clip min-h-9 border border-cyan/25 px-3 text-[11px] text-cyan/60 transition hover:border-cyan hover:text-cyan">
+          ‹ GAMES
+        </button>
         <span className="tracking-hud text-[11px] text-cyan/60">CHESS</span>
         {idle ? (
           <>
@@ -555,6 +561,99 @@ export default function Games() {
             </div>
           </div>
         </div>
+      </div>
+    </div>
+  )
+}
+
+/* The hub.
+
+   Chess is the first game, not the only one, so the section is a shelf you
+   pick from rather than a single board. Adding another means one entry here
+   and one screen — the shelf does not need to know anything about how a game
+   works.
+
+   Games that are not built yet are listed and marked, rather than hidden. A
+   shelf with one thing on it says the section is finished; a shelf that shows
+   what is coming says what it is for. */
+
+interface Title {
+  id: string
+  name: string
+  blurb: string
+  glyph: string
+  ready: boolean
+}
+
+const TITLES: Title[] = [
+  {
+    id: 'chess',
+    name: 'CHESS',
+    glyph: '♞',
+    ready: true,
+    blurb: 'Full engine behind it. Jarvis judges every move and says why, out loud.',
+  },
+  {
+    id: 'checkers',
+    name: 'CHECKERS',
+    glyph: '⛀',
+    ready: false,
+    blurb: 'Forced captures make it sharper than it looks.',
+  },
+  {
+    id: 'go',
+    name: 'GO',
+    glyph: '⚫',
+    ready: false,
+    blurb: 'Nineteen by nineteen. Commentary here needs a different engine.',
+  },
+  {
+    id: 'reversi',
+    name: 'REVERSI',
+    glyph: '◐',
+    ready: false,
+    blurb: 'Every move flips the board. Easy to learn, hard to read.',
+  },
+]
+
+export default function Games() {
+  const [open, setOpen] = useState<string | null>(null)
+
+  if (open === 'chess') return <Chess onBack={() => setOpen(null)} />
+
+  return (
+    <div className="pointer-events-auto absolute inset-0 z-20 flex flex-col bg-[#02090d]/95 backdrop-blur-sm">
+      <div className="flex items-center gap-3 border-b border-cyan/15 px-5 pb-3 pt-[4.5rem]">
+        <span className="tracking-hud text-[11px] text-cyan/60">GAMES</span>
+        <span className="font-mono text-[11px] text-cyan/30">
+          pick something to play
+        </span>
+      </div>
+
+      <div className="grid min-h-0 flex-1 auto-rows-min grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-4 overflow-y-auto p-5 pb-32">
+        {TITLES.map((title) => (
+          <button
+            key={title.id}
+            onClick={() => title.ready && setOpen(title.id)}
+            disabled={!title.ready}
+            className={`hud-panel hud-clip group flex flex-col gap-2 p-4 text-left transition ${
+              title.ready
+                ? 'hover:border-cyan hover:bg-cyan/5'
+                : 'cursor-default opacity-40'
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              <span className="text-[30px] leading-none text-cyan/80">{title.glyph}</span>
+              <span className="tracking-hud text-[13px] font-semibold text-cyan">
+                {title.name}
+              </span>
+              {!title.ready && (
+                <span className="tracking-hud ml-auto text-[9px] text-cyan/35">SOON</span>
+              )}
+            </div>
+            <p className="text-[12px] leading-relaxed text-cyan/45">{title.blurb}</p>
+          </button>
+        ))}
       </div>
     </div>
   )
