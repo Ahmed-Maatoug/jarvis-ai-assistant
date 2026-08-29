@@ -1,0 +1,25 @@
+{
+  "name": "spidey-nozzle",
+  "notes": "Spinneret, 1.8mm bore.",
+  "volume_cm3": 1.09,
+  "grams": 0.7,
+  "stl": "data\\designs\\spidey-nozzle.stl",
+  "built_at": "2026-08-29T01:35:26.007871+00:00",
+  "anchors": [
+    {
+      "name": "shank",
+      "kind": "pin",
+      "pos": [
+        0,
+        0,
+        0
+      ],
+      "normal": [
+        0,
+        0,
+        -1
+      ],
+      "size": 9
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "name": "webshooter-cartridge",
+  "notes": "Fluid cartridge, 22mm OD, 46mm long, tapered nozzle, pin mount.",
+  "volume_cm3": 8.65,
+  "grams": 5.1,
+  "stl": "data\\designs\\webshooter-cartridge.stl",
+  "built_at": "2026-08-29T01:25:12.631266+00:00",
+  "anchors": [
+    {
+      "name": "mount_pin",
+      "kind": "hole",
+      "pos": [
+        0,
+        0,
+        -27
+      ],
+      "normal": [
+        0,
+        0,
+        -1
+      ],
+      "size": 9.6
+    },
+    {
+      "name": "nozzle",
+      "kind": "face",
+      "pos": [
+        0,
+        0,
+        33
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "size": 7
+    }
+  ]
+}

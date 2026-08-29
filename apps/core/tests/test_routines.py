@@ -209,9 +209,11 @@ def test_a_greeting_does_not_repeat_while_somebody_sits_there(monkeypatch):
 
     monkeypatch.setattr(R, "_tool", camera)
 
-    assert run(R.greet_on_sight()), "should greet somebody who just arrived"
-    assert run(R.greet_on_sight()) is None, "should not greet them again"
-    assert run(R.greet_on_sight()) is None
+    assert isinstance(run(R.greet_on_sight()), str), "should greet somebody who just arrived"
+    # Silence now carries a reason, so "did not speak" is the thing to assert
+    # rather than any particular way of representing nothing.
+    assert not isinstance(run(R.greet_on_sight()), str), "should not greet them again"
+    assert not isinstance(run(R.greet_on_sight()), str)
 
 
 def test_somebody_returning_later_is_greeted_again(monkeypatch):
@@ -231,7 +233,7 @@ def test_nobody_there_means_nothing_said(monkeypatch):
         return "Nobody detected in front of the camera."
 
     monkeypatch.setattr(R, "_tool", camera)
-    assert run(R.greet_on_sight()) is None
+    assert not isinstance(run(R.greet_on_sight()), str)
 
 
 def test_a_camera_that_errors_says_nothing_rather_than_guessing(monkeypatch):
@@ -239,7 +241,10 @@ def test_a_camera_that_errors_says_nothing_rather_than_guessing(monkeypatch):
         raise RuntimeError("camera is unplugged")
 
     monkeypatch.setattr(R, "_tool", camera)
-    assert run(R.greet_on_sight()) is None
+    outcome = run(R.greet_on_sight())
+    assert not isinstance(outcome, str)
+    # And it says the camera broke rather than pretending the room was empty.
+    assert isinstance(outcome, R.Quiet) and "camera" in outcome.reason
 
 
 # -- the briefing -----------------------------------------------------------
@@ -257,7 +262,7 @@ def test_a_briefing_with_nothing_to_report_stays_quiet(monkeypatch):
     monkeypatch.setattr(R, "_todays_reminders", nothing)
     monkeypatch.setattr(R, "_house_overnight", nothing)
     monkeypatch.setattr(R, "_crypto_overnight", nothing)
-    assert run(R.morning_brief()) is None
+    assert not isinstance(run(R.morning_brief()), str)
 
 
 def test_one_broken_source_does_not_lose_the_whole_briefing(monkeypatch):
@@ -276,3 +281,75 @@ def test_one_broken_source_does_not_lose_the_whole_briefing(monkeypatch):
 
     said = run(R.morning_brief())
     assert said and "dentist" in said, "the parts that worked were the reason to have it"
+
+
+# -- explaining a silence ---------------------------------------------------
+
+
+def test_a_dark_room_says_so_rather_than_saying_nothing(monkeypatch):
+    """The case that prompted this.
+
+    A greeting that never fires looks identical whether the room was dark, the
+    camera was in use, or nobody has ever been enrolled. Checking which took
+    going and testing all three by hand.
+    """
+    async def camera(package, tool, arguments):
+        return "Nobody detected in front of the camera."
+
+    monkeypatch.setattr(R, "_tool", camera)
+    outcome = run(R.greet_on_sight())
+    assert isinstance(outcome, R.Quiet)
+    assert "nobody" in outcome.reason.lower()
+
+
+def test_a_broken_camera_reports_differently_from_an_empty_room(monkeypatch):
+    async def camera(package, tool, arguments):
+        return "Cannot check: the face detector is not installed."
+
+    monkeypatch.setattr(R, "_tool", camera)
+    outcome = run(R.greet_on_sight())
+    assert isinstance(outcome, R.Quiet)
+    assert "cannot check" in outcome.reason.lower()
+
+
+def test_an_unrecognised_face_is_distinguished_from_no_face(monkeypatch):
+    # Somebody is there but nobody is enrolled — a completely different fix
+    # from a dark room, and it used to look the same.
+    async def camera(package, tool, arguments):
+        return "1 face detected: unknown 0.20."
+
+    monkeypatch.setattr(R, "_tool", camera)
+    outcome = run(R.greet_on_sight())
+    assert isinstance(outcome, R.Quiet)
+    assert "not recognised" in outcome.reason
+
+
+def test_a_cooldown_silence_explains_itself(monkeypatch):
+    async def camera(package, tool, arguments):
+        return "1 face detected: Ahmed 0.72."
+
+    monkeypatch.setattr(R, "_tool", camera)
+    assert isinstance(run(R.greet_on_sight()), str)
+    outcome = run(R.greet_on_sight())
+    assert isinstance(outcome, R.Quiet)
+    assert "already greeted" in outcome.reason
+
+
+def test_a_quiet_briefing_still_says_why(monkeypatch):
+    async def nothing():
+        return None
+
+    for source in ("_todays_reminders", "_house_overnight", "_crypto_overnight"):
+        monkeypatch.setattr(R, source, nothing)
+    outcome = run(R.morning_brief())
+    assert isinstance(outcome, R.Quiet) and outcome.reason
+
+
+def test_speaking_still_returns_a_plain_string(monkeypatch):
+    # Quiet is for silence. A routine with something to say must not be wrapped
+    # in anything the announcer would have to unwrap.
+    async def camera(package, tool, arguments):
+        return "1 face detected: Ahmed 0.72."
+
+    monkeypatch.setattr(R, "_tool", camera)
+    assert isinstance(run(R.greet_on_sight()), str)

@@ -36,8 +36,25 @@ log = jlog.get(__name__)
 
 STATE = Path("data/routines.json")
 
-#: What an action produces. A string is spoken; None means stay quiet.
-Action = Callable[[], Awaitable[str | None]]
+@dataclass(frozen=True, slots=True)
+class Quiet:
+    """Nothing to say, and why.
+
+    Silence is the commonest outcome and the hardest to debug. A greeting that
+    never fires looks identical whether the room was dark, the camera was in
+    use, or nobody has ever been enrolled -- and the only way to tell was to go
+    and check all three by hand, which is exactly what happened.
+
+    Returning None still means "quiet, no reason given". This is for when the
+    routine knows.
+    """
+
+    reason: str
+
+
+#: What an action produces. A string is spoken; Quiet explains a silence; None
+#: is a silence with nothing to add.
+Action = Callable[[], Awaitable["str | Quiet | None"]]
 
 
 class Schedule:
@@ -101,6 +118,10 @@ class Routine:
     #: Set when the action raises, so a broken routine reports itself instead
     #: of failing silently every minute forever.
     last_error: str = ""
+    #: What happened last time, in words -- "spoke", "quiet: the camera sees
+    #: nobody", "failed: ...". The single most useful field when a proactive
+    #: feature appears to do nothing.
+    last_outcome: str = ""
     runs: int = 0
 
 
@@ -211,19 +232,26 @@ async def greet_on_sight() -> str | None:
     """
     try:
         seen = await _tool("mcp_vision", "who_is_there", {})
-    except Exception:  # noqa: BLE001
-        return None
+    except Exception as exc:  # noqa: BLE001
+        return Quiet(f"the camera could not be read: {str(exc)[:80]}")
 
     names = recognised(seen)
     if not names:
-        return None
+        # Three very different situations that all look like silence, so each
+        # says which one it was. A dark room and a broken detector are not the
+        # same problem, and neither is a face nobody has enrolled.
+        if "cannot check" in seen.lower():
+            return Quiet(seen.strip()[:120])
+        if "nobody" in seen.lower():
+            return Quiet("the camera sees nobody (a dark room looks the same)")
+        return Quiet(f"a face was seen but not recognised: {seen.strip()[:80]}")
 
     now = datetime.now()
     arrived = [n for n in names if now - _last_seen.get(n, datetime.min) > GREETING_COOLDOWN]
     for name in names:
         _last_seen[name] = now
     if not arrived:
-        return None
+        return Quiet(f"already greeted {', '.join(names)} within the last few hours")
 
     hour = now.hour
     part = "Good morning" if hour < 12 else "Good afternoon" if hour < 18 else "Good evening"
@@ -251,8 +279,8 @@ async def morning_brief() -> str | None:
 
     if not parts:
         # Nothing happened. Saying so every morning is how a briefing becomes
-        # something you talk over.
-        return None
+        # something you talk over -- but the log should still know why.
+        return Quiet("nothing to report from reminders, the house or trading")
     return " ".join(parts)
 
 
@@ -329,10 +357,10 @@ async def house_check() -> str | None:
     """Lights left on late, which is the one nobody notices themselves."""
     now = datetime.now()
     if not (22 <= now.hour or now.hour < 5):
-        return None
+        return Quiet(f"only checks late at night, and it is {now.hour:02d}:00")
     line = await _house_overnight()
     if not line:
-        return None
+        return Quiet("no lights are on, or Home Assistant is unreachable")
     return f"{line} Worth turning off before bed."
 
 

@@ -1,0 +1,85 @@
+{
+  "name": "spidey-housing",
+  "notes": "Main body: carousel bore, spinneret port, window.",
+  "volume_cm3": 5.58,
+  "grams": 3.3,
+  "stl": "data\\designs\\spidey-housing.stl",
+  "built_at": "2026-08-29T01:35:18.378500+00:00",
+  "anchors": [
+    {
+      "name": "cuff_bolt_a",
+      "kind": "pin",
+      "pos": [
+        -15,
+        0,
+        -9
+      ],
+      "normal": [
+        0,
+        0,
+        -1
+      ],
+      "size": 3.4
+    },
+    {
+      "name": "cuff_bolt_b",
+      "kind": "pin",
+      "pos": [
+        15,
+        0,
+        -9
+      ],
+      "normal": [
+        0,
+        0,
+        -1
+      ],
+      "size": 3.4
+    },
+    {
+      "name": "carousel_bore",
+      "kind": "hole",
+      "pos": [
+        0,
+        0,
+        0
+      ],
+      "normal": [
+        1,
+        0,
+        0
+      ],
+      "size": 19
+    },
+    {
+      "name": "spinneret_port",
+      "kind": "hole",
+      "pos": [
+        0,
+        -12,
+        -2
+      ],
+      "normal": [
+        0,
+        -1,
+        0
+      ],
+      "size": 9
+    },
+    {
+      "name": "trigger_socket",
+      "kind": "hole",
+      "pos": [
+        0,
+        0,
+        9
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "size": 5.2
+    }
+  ]
+}

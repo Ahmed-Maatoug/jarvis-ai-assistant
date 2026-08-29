@@ -1,0 +1,25 @@
+{
+  "name": "spidey-trigger",
+  "notes": "Palm paddle for two fingers.",
+  "volume_cm3": 2.03,
+  "grams": 1.2,
+  "stl": "data\\designs\\spidey-trigger.stl",
+  "built_at": "2026-08-29T01:35:29.980415+00:00",
+  "anchors": [
+    {
+      "name": "stem",
+      "kind": "pin",
+      "pos": [
+        0,
+        0,
+        -14
+      ],
+      "normal": [
+        0,
+        0,
+        -1
+      ],
+      "size": 5
+    }
+  ]
+}

@@ -33,6 +33,10 @@ def _describe(routine: Any, book: Any) -> dict[str, Any]:
         "runs": routine.runs,
         "last_run": last.isoformat() if last else "",
         "last_error": routine.last_error,
+        # Why it was quiet, when it was. Without this a routine that is silent
+        # because it is broken is indistinguishable from one that is silent
+        # because there was nothing to say.
+        "last_outcome": routine.last_outcome,
     }
 
 
@@ -60,8 +64,12 @@ async def run_now(routine_id: str) -> dict[str, Any]:
     if routine is None:
         raise HTTPException(status_code=404, detail=f"no routine called {routine_id!r}")
 
+    from ..routines import Quiet
+
     try:
-        speech = await routine.action()
+        outcome = await routine.action()
+        speech = outcome if isinstance(outcome, str) else ""
+        why = outcome.reason if isinstance(outcome, Quiet) else ""
         routine.last_error = ""
     except Exception as exc:  # noqa: BLE001
         routine.last_error = str(exc)[:200]
@@ -80,9 +88,10 @@ async def run_now(routine_id: str) -> dict[str, Any]:
     return {
         "id": routine.id,
         "said": speech or "",
+        "silent": not speech,
         # The useful answer when nothing was said. "It ran and had nothing to
         # report" and "it is broken" look identical from the outside.
-        "silent": not speech,
+        "why": why,
     }
 
 

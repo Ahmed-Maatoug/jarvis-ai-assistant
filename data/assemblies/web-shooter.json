@@ -1,0 +1,83 @@
+{
+  "name": "web-shooter",
+  "parts": [
+    "webshooter-cuff",
+    "webshooter-cartridge"
+  ],
+  "base": "webshooter-cuff",
+  "placements": [
+    {
+      "part": "webshooter-cuff",
+      "mated_to": null,
+      "via": null,
+      "rot": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "pos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mate_axis": [
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    {
+      "part": "webshooter-cartridge",
+      "mated_to": "webshooter-cuff",
+      "via": "mount_pin -> cartridge_boss",
+      "rot": [
+        [
+          6.123233995736766e-17,
+          -0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          -1.0,
+          0.0,
+          6.123233995736766e-17
+        ]
+      ],
+      "pos": [
+        62.0,
+        0.0,
+        1.6532731788489269e-15
+      ],
+      "mate_axis": [
+        1.0,
+        0.0,
+        0.0
+      ]
+    }
+  ],
+  "unplaced": [],
+  "steps": [
+    "1. Start with webshooter-cuff \u2014 this is the base.",
+    "2. Attach webshooter-cartridge to webshooter-cuff: align mount_pin with cartridge_boss."
+  ],
+  "volume_cm3": 30.19,
+  "grams": 18.0,
+  "stl": "data\\assemblies\\web-shooter.stl",
+  "built_at": "2026-08-29T01:25:38.128286+00:00"
+}

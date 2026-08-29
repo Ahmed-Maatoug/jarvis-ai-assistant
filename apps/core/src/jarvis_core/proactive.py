@@ -112,7 +112,7 @@ class ProactiveEngine:
 
     async def _run_routines(self) -> None:
         """Anything Jarvis does on a schedule rather than on request."""
-        from .routines import get_book
+        from .routines import Quiet, get_book
 
         book = get_book()
         for routine in book.due():
@@ -122,19 +122,28 @@ class ProactiveEngine:
                 book.mark_ran(routine)
                 continue
             try:
-                speech = await routine.action()
+                outcome = await routine.action()
                 routine.last_error = ""
             except Exception as exc:  # noqa: BLE001
                 routine.last_error = str(exc)[:200]
+                routine.last_outcome = f"failed: {routine.last_error}"
                 log.warning("routine.failed", routine=routine.id, error=routine.last_error)
                 book.mark_ran(routine)
                 continue
 
             book.mark_ran(routine)
+            speech = outcome if isinstance(outcome, str) else ""
             if not speech:
                 # Nothing worth saying. Saying so anyway is how a briefing
-                # becomes something you learn to talk over.
+                # becomes something you learn to talk over -- but the reason is
+                # recorded, because otherwise a routine that is quiet because
+                # it is broken looks exactly like one that is quiet because
+                # there was nothing to report.
+                routine.last_outcome = (
+                    f"quiet: {outcome.reason}" if isinstance(outcome, Quiet) else "quiet"
+                )
                 continue
+            routine.last_outcome = f"spoke: {speech[:80]}"
 
             log.info("routine.spoke", routine=routine.id, category=routine.category)
             await self._fan_out({

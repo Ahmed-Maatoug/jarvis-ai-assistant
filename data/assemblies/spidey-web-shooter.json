@@ -1,0 +1,185 @@
+{
+  "name": "spidey-web-shooter",
+  "parts": [
+    "spidey-cuff",
+    "spidey-housing",
+    "spidey-carousel",
+    "spidey-nozzle",
+    "spidey-trigger"
+  ],
+  "base": "spidey-cuff",
+  "placements": [
+    {
+      "part": "spidey-cuff",
+      "mated_to": null,
+      "via": null,
+      "rot": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "pos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mate_axis": [
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    {
+      "part": "spidey-housing",
+      "mated_to": "spidey-cuff",
+      "via": "cuff_bolt_a -> housing_bolt_a",
+      "rot": [
+        [
+          1.0,
+          -0.0,
+          0.0
+        ],
+        [
+          0.0,
+          6.123233995736766e-17,
+          1.0
+        ],
+        [
+          -0.0,
+          -1.0,
+          6.123233995736766e-17
+        ]
+      ],
+      "pos": [
+        0.0,
+        41.0,
+        5.51091059616309e-16
+      ],
+      "mate_axis": [
+        0.0,
+        1.0,
+        0.0
+      ]
+    },
+    {
+      "part": "spidey-nozzle",
+      "mated_to": "spidey-housing",
+      "via": "shank -> spinneret_port",
+      "rot": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "pos": [
+        0.0,
+        39.0,
+        12.0
+      ],
+      "mate_axis": [
+        0.0,
+        -6.123233995736766e-17,
+        1.0
+      ]
+    },
+    {
+      "part": "spidey-trigger",
+      "mated_to": "spidey-housing",
+      "via": "stem -> trigger_socket",
+      "rot": [
+        [
+          1.0,
+          -0.0,
+          0.0
+        ],
+        [
+          0.0,
+          6.123233995736766e-17,
+          1.0
+        ],
+        [
+          -0.0,
+          -1.0,
+          6.123233995736766e-17
+        ]
+      ],
+      "pos": [
+        0.0,
+        64.0,
+        1.959434878635765e-15
+      ],
+      "mate_axis": [
+        0.0,
+        1.0,
+        6.123233995736766e-17
+      ]
+    },
+    {
+      "part": "spidey-carousel",
+      "mated_to": "spidey-housing",
+      "via": "drum -> carousel_bore",
+      "rot": [
+        [
+          6.123233995736766e-17,
+          -0.0,
+          -1.0
+        ],
+        [
+          0.0,
+          1.0,
+          -0.0
+        ],
+        [
+          1.0,
+          0.0,
+          6.123233995736766e-17
+        ]
+      ],
+      "pos": [
+        0.0,
+        41.0,
+        5.51091059616309e-16
+      ],
+      "mate_axis": [
+        1.0,
+        0.0,
+        0.0
+      ]
+    }
+  ],
+  "unplaced": [],
+  "steps": [
+    "1. Start with spidey-cuff \u2014 this is the base.",
+    "2. Attach spidey-housing to spidey-cuff: align cuff_bolt_a with housing_bolt_a.",
+    "3. Attach spidey-nozzle to spidey-housing: align shank with spinneret_port.",
+    "4. Attach spidey-trigger to spidey-housing: align stem with trigger_socket.",
+    "5. Attach spidey-carousel to spidey-housing: align drum with carousel_bore."
+  ],
+  "volume_cm3": 32.5,
+  "grams": 19.3,
+  "stl": "data\\assemblies\\spidey-web-shooter.stl",
+  "built_at": "2026-08-29T01:35:41.674352+00:00"
+}

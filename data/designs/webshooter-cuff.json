@@ -1,0 +1,55 @@
+{
+  "name": "webshooter-cuff",
+  "notes": "Forearm cuff, 62mm OD, 3mm wall, 70mm long. Boss for the cartridge.",
+  "volume_cm3": 21.83,
+  "grams": 13.0,
+  "stl": "data\\designs\\webshooter-cuff.stl",
+  "built_at": "2026-08-29T01:25:09.990023+00:00",
+  "anchors": [
+    {
+      "name": "cartridge_boss",
+      "kind": "pin",
+      "pos": [
+        35,
+        0,
+        0
+      ],
+      "normal": [
+        1,
+        0,
+        0
+      ],
+      "size": 10
+    },
+    {
+      "name": "strap_a",
+      "kind": "hole",
+      "pos": [
+        0,
+        -20,
+        0
+      ],
+      "normal": [
+        1,
+        0,
+        0
+      ],
+      "size": 4.2
+    },
+    {
+      "name": "strap_b",
+      "kind": "hole",
+      "pos": [
+        0,
+        20,
+        0
+      ],
+      "normal": [
+        1,
+        0,
+        0
+      ],
+      "size": 4.2
+    }
+  ]
+}

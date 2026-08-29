@@ -216,6 +216,26 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent | ImageConte
                     type="text",
                     text=f"{len(anchors)} anchor(s) declared — this part can be assembled.",
                 ))
+
+        # Look at what actually came out. OpenSCAD does what the script says,
+        # which is not the same as what it meant: a cut spanning the full width
+        # instead of half deletes the whole shell and still compiles. The build
+        # reports success either way, so the mesh has to be inspected.
+        from .inspect import check
+
+        stl = DESIGNS / f"{_safe_name(arguments['name'])}.stl"
+        if stl.is_file():
+            report = check(stl, anchors=arguments.get("anchors") or [],
+                           scad=arguments.get("scad", ""))
+            if report.problems or report.notes:
+                headline = (
+                    "This does not look right — check the render before going further:"
+                    if report.problems
+                    else "Worth a look:"
+                )
+                built.append(TextContent(
+                    type="text", text=f"{headline}\n{report.text()}",
+                ))
         return built
 
     if name == "build_hardware":
