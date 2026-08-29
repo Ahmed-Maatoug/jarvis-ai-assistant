@@ -246,6 +246,11 @@ class VoiceLoop:
             blocksize=FRAME_SAMPLES,
             callback=self._audio_cb,
         )
+        # Warm the speech engine before anything is waiting on it. The first
+        # synthesis of a session pays for the network handshake, and without
+        # this it is always the first thing you asked for that pays it.
+        await asyncio.to_thread(self.speech.warm)
+
         stream.start()
         try:
             while True:

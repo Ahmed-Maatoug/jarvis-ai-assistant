@@ -83,6 +83,21 @@ class SpeechPipeline:
             self._enqueue(s)
         self.flush()
 
+    def warm(self) -> None:
+        """Synthesise something nobody hears, so the first real reply is fast.
+
+        Edge is a network engine: the first request of a session pays for DNS,
+        TLS and the websocket handshake before a byte of audio comes back.
+        Measured cold it is about 1.15s and warm about 0.68s, and the cold one
+        always lands on the first thing you actually asked.
+
+        Done at startup while nothing is waiting, and silently — a failure here
+        only means the first reply is as slow as it used to be.
+        """
+        # Goes through the same path a real sentence takes, so it warms
+        # whatever that path actually touches rather than something adjacent.
+        self._synthesize("Ready.")
+
     def barge_in(self) -> None:
         """Cancel everything queued and stop mid-sentence (user interrupted)."""
         self._buffer = ""
