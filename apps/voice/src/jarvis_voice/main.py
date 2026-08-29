@@ -33,6 +33,12 @@ from .wake import WakeWordDetector
 SAMPLE_RATE = 16000
 FRAME_SAMPLES = 1280  # 80ms @ 16k
 
+#: How long to wait for somebody to actually start talking after the wake word.
+#: Generous on purpose: saying "Hey Jarvis" and then drawing breath is the
+#: normal way people speak, and the old code treated that pause as the end of
+#: an utterance that had never begun.
+LEAD_IN_MS = 3500
+
 
 def _load_cfg(path: str) -> dict:
     with open(path, "r", encoding="utf-8") as f:
@@ -60,19 +66,48 @@ class VoiceLoop:
         self._audio_q.put((indata[:, 0] * 32768).clip(-32768, 32767).astype(np.int16).copy())
 
     def _record_utterance(self, max_seconds: int = 15) -> np.ndarray:
+        """Record what was said after the wake word.
+
+        Trailing silence only counts once speech has actually started. Without
+        that distinction the pause between "Hey Jarvis" and the sentence itself
+        *is* the trailing silence: recording stopped after about seven hundred
+        milliseconds, handed a second of room tone to Whisper, and printed
+        "nothing heard" — which looks exactly like a microphone that does not
+        work, while the wake word that just fired proves it does.
+
+        So there are two separate clocks. One waits for you to begin, and is
+        generous because drawing breath is normal. The other decides you have
+        finished, and is short because a long tail feels like lag.
+        """
         chunks: list[np.ndarray] = []
         silent = 0
+        started = False
+
         max_frames = int(max_seconds * SAMPLE_RATE / FRAME_SAMPLES)
         needed = max(1, int(self.vad.min_silence_ms * SAMPLE_RATE / 1000 / FRAME_SAMPLES))
+        patience = max(1, int(LEAD_IN_MS * SAMPLE_RATE / 1000 / FRAME_SAMPLES))
+
         for _ in range(max_frames):
             frame = self._audio_q.get()
             chunks.append(frame)
+
             if self.vad.is_speech(frame):
+                started = True
                 silent = 0
-            else:
-                silent += 1
-                if silent >= needed and len(chunks) > needed:
-                    break
+                continue
+
+            silent += 1
+            if started:
+                if silent >= needed:
+                    break          # they stopped talking
+            elif silent >= patience:
+                # Woken by mistake, or nobody followed it up. Returning nothing
+                # is honest; sending several seconds of room tone to Whisper
+                # produces a confident transcription of a cough.
+                return np.zeros(0, dtype=np.int16)
+
+        if not started:
+            return np.zeros(0, dtype=np.int16)
         return np.concatenate(chunks) if chunks else np.zeros(0, dtype=np.int16)
 
     async def _handle_utterance(self, audio: np.ndarray) -> None:
