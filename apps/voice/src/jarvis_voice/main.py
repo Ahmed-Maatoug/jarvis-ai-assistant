@@ -40,6 +40,23 @@ FRAME_SAMPLES = 1280  # 80ms @ 16k
 LEAD_IN_MS = 3500
 
 
+def _no_speech(chunks: list) -> str:
+    """Why no speech was found, including how loud the room actually was.
+
+    A microphone producing nothing and a microphone producing audio the
+    detector will not call speech are different problems, and the level tells
+    them apart at a glance rather than after an hour of guessing.
+    """
+    if not chunks:
+        return "no audio captured at all — check the input device"
+    peak = int(max(int(np.abs(c).max()) for c in chunks))
+    if peak < 200:
+        return f"silence on the microphone (peak {peak}/32768) — wrong input device, or muted"
+    if peak < 1500:
+        return f"audio too quiet to register as speech (peak {peak}/32768) — turn the mic up"
+    return f"heard sound but not speech (peak {peak}/32768)"
+
+
 def _load_cfg(path: str) -> dict:
     with open(path, "r", encoding="utf-8") as f:
         return yaml.safe_load(f)
@@ -104,10 +121,13 @@ class VoiceLoop:
                 # Woken by mistake, or nobody followed it up. Returning nothing
                 # is honest; sending several seconds of room tone to Whisper
                 # produces a confident transcription of a cough.
+                self._last_reason = _no_speech(chunks)
                 return np.zeros(0, dtype=np.int16)
 
         if not started:
+            self._last_reason = _no_speech(chunks)
             return np.zeros(0, dtype=np.int16)
+        self._last_reason = ""
         return np.concatenate(chunks) if chunks else np.zeros(0, dtype=np.int16)
 
     async def _handle_utterance(self, audio: np.ndarray) -> None:
@@ -120,7 +140,11 @@ class VoiceLoop:
             print(f"[stt] failed: {exc}", flush=True)
             return
         if not text.strip():
-            print("[you] (nothing heard)", flush=True)
+            # Two very different failures used to print the same line. The
+            # microphone being silent and Whisper returning nothing from real
+            # audio need opposite fixes, and "nothing heard" fitted both.
+            reason = getattr(self, "_last_reason", "")
+            print(f"[you] ({reason or 'transcribed to nothing'})", flush=True)
             return
         print(f"[{said_by or 'you'}] ({lang}) {text}", flush=True)
 

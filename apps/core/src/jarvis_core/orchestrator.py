@@ -361,6 +361,16 @@ class Orchestrator:
         )
         return result_text, is_error
 
+    def _build_system_blocks(self, locale: str) -> list[SystemBlock]:
+        # Rebuilt per turn so a fact stored mid-conversation (like your name)
+        # is known on the very next reply rather than after a restart.
+        from .persona import build_system_blocks
+
+        return build_system_blocks(
+            self.session_cfg.system_prompt, locale=locale, memory_db=self.memory_db
+        )
+
+
 def _preview(result: object) -> str:
     """A short, readable trace of a tool result for the audit log.
 
@@ -384,13 +394,3 @@ def _preview(result: object) -> str:
                 parts.append(f"<{kind}>")
         return " ".join(parts)[:500]
     return str(result)[:500]
-
-
-    def _build_system_blocks(self, locale: str) -> list[SystemBlock]:
-        # Rebuilt per turn so a fact stored mid-conversation (like your name)
-        # is known on the very next reply rather than after a restart.
-        from .persona import build_system_blocks
-
-        return build_system_blocks(
-            self.session_cfg.system_prompt, locale=locale, memory_db=self.memory_db
-        )
