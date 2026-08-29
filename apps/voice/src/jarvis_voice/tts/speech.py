@@ -32,6 +32,12 @@ from jarvis_shared import clean_for_speech, split_sentences
 from .base import Clip, TTSEngine
 from .voices import edge_voice_for
 
+#: Rendered at startup in his own voice and kept as audio. Deliberately short
+#: and non-committal: anything longer gets in the way of the actual answer, and
+#: anything that promises something ("Let me check that") is a lie when the
+#: answer turns out to be "I do not know".
+ACKNOWLEDGEMENTS = ("Mm.", "Right.", "One moment.")
+
 
 @dataclass
 class SpeechPipeline:
@@ -46,6 +52,10 @@ class SpeechPipeline:
     _threads: list[threading.Thread] = field(default_factory=list)
     _stop: threading.Event = field(default_factory=threading.Event)
     _speaking: threading.Event = field(default_factory=threading.Event)
+    #: Short acknowledgements, rendered once and kept as audio.
+    _acks: list = field(default_factory=list)
+    #: Rotated, because the same word every time stops sounding like a person.
+    _ack_at: int = 0
 
     def __post_init__(self) -> None:
         self._start_workers()
@@ -97,6 +107,34 @@ class SpeechPipeline:
         # Goes through the same path a real sentence takes, so it warms
         # whatever that path actually touches rather than something adjacent.
         self._synthesize("Ready.")
+
+        # Render the acknowledgements once and keep the audio. This is the
+        # whole trick: they are not a cheaper voice or a different engine, they
+        # are byte-identical output from the same one, produced early enough
+        # that playing them costs nothing.
+        for text in ACKNOWLEDGEMENTS:
+            clip = self._synthesize(text)
+            if clip is not None:
+                self._acks.append(clip)
+
+    def acknowledge(self) -> bool:
+        """Say something short, immediately, while the real answer is worked out.
+
+        The answer still takes as long as it takes. What changes is that the
+        conversation responds at once instead of leaving you in silence
+        wondering whether you were heard -- which is most of what "instant"
+        actually means to a person.
+
+        Queued rather than played directly, so it cannot overlap the first
+        sentence of the reply that follows it.
+        """
+        if not self._acks:
+            return False
+        clip = self._acks[self._ack_at % len(self._acks)]
+        self._ack_at += 1
+        self._play_q.put((self._seq, clip))
+        self._seq += 1
+        return True
 
     def barge_in(self) -> None:
         """Cancel everything queued and stop mid-sentence (user interrupted)."""

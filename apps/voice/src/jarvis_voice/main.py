@@ -188,6 +188,11 @@ class VoiceLoop:
 
     def _respond(self, audio: np.ndarray) -> None:
         """Answer, as a task, so it can be interrupted while it runs."""
+        if audio.size:
+            # Answer the moment you stop talking, before anything has been
+            # transcribed or thought about. The reply still takes as long as it
+            # takes; the silence in front of it is what made it feel dead.
+            self.speech.acknowledge()
         self._turn = asyncio.create_task(self._handle_utterance(audio))
 
     async def _handle_utterance(self, audio: np.ndarray) -> None:
