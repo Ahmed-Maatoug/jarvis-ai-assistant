@@ -29,10 +29,18 @@ voice:
     engine: openwakeword
     model_path: config/wakewords/hey_jarvis.onnx
     threshold: 0.5
+  # How loud you must be to talk over Jarvis, out of 32768. Lower is more
+  # responsive; too low and the speakers feeding back into the microphone make
+  # him interrupt himself. Raise it if that happens on loud speakers.
+  barge_in_level: 2500
+
   vad:
     engine: silero
     aggressiveness: 3
-    min_silence_ms: 700
+    # Shorter than it was: 700ms of trailing silence before Jarvis even starts
+    # thinking is a third of the perceived delay, and 450 still does not clip
+    # the end of a sentence.
+    min_silence_ms: 450
   stt:
     engine: faster-whisper
     # 'small' is multilingual and downloads in ~1 min; large-v3 is noticeably

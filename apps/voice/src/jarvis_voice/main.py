@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import queue
 import sys
 from pathlib import Path
@@ -38,6 +39,16 @@ FRAME_SAMPLES = 1280  # 80ms @ 16k
 #: normal way people speak, and the old code treated that pause as the end of
 #: an utterance that had never begun.
 LEAD_IN_MS = 3500
+
+#: Consecutive loud speech frames before an interruption is believed. Five is
+#: 400ms — long enough that a cough or a door does not cut Jarvis off, short
+#: enough that talking over him feels immediate.
+BARGE_FRAMES = 5
+
+#: How loud a frame must be to count as somebody talking over him, out of
+#: 32768. Below this it is assumed to be his own voice coming back through the
+#: microphone, since there is no echo cancellation in the path.
+BARGE_LEVEL = 2500
 
 
 def _no_speech(chunks: list) -> str:
@@ -76,6 +87,10 @@ class VoiceLoop:
         self.speech = build_pipeline(v["tts"], locale=default_locale)
         self.core = CoreClient(core_url)
         self._audio_q: queue.Queue[np.ndarray] = queue.Queue()
+        #: The turn currently being answered, so it can be cancelled.
+        self._turn: asyncio.Task | None = None
+        self._barge = 0
+        self.barge_level = int(v.get("barge_in_level", BARGE_LEVEL))
 
     def _audio_cb(self, indata, frames, time, status) -> None:  # noqa: ANN001
         if status:
@@ -129,6 +144,51 @@ class VoiceLoop:
             return np.zeros(0, dtype=np.int16)
         self._last_reason = ""
         return np.concatenate(chunks) if chunks else np.zeros(0, dtype=np.int16)
+
+    def _answering(self) -> bool:
+        return self._turn is not None and not self._turn.done()
+
+    def _interrupted(self, frame: np.ndarray) -> bool:
+        """Whether somebody is talking over Jarvis.
+
+        The hard part is not detecting speech, it is not detecting *his* speech.
+        There is no echo cancellation here, so the loudspeaker feeds straight
+        back into the microphone and a plain VAD check makes Jarvis interrupt
+        himself after one syllable.
+
+        Two things together are enough in practice: the frame has to be loud —
+        louder than the bleed-through from the speakers usually is — and it has
+        to stay that way for a few frames running. A cough clears one bar and a
+        stray word clears the other; a person actually talking clears both.
+
+        On speakers at high volume this will still trigger occasionally. That is
+        why it is a threshold in the config rather than a constant here.
+        """
+        peak = int(np.abs(frame).max())
+        if peak < self.barge_level or not self.vad.is_speech(frame):
+            self._barge = 0
+            return False
+        self._barge += 1
+        return self._barge >= BARGE_FRAMES
+
+    async def _cut_off(self) -> None:
+        """Stop talking and abandon the turn in flight.
+
+        Both halves matter. Silencing the speaker while the model keeps
+        streaming means the next sentence starts playing a moment later, which
+        reads as Jarvis ignoring you and then arguing.
+        """
+        self._barge = 0
+        self.speech.barge_in()
+        turn, self._turn = self._turn, None
+        if turn is not None and not turn.done():
+            turn.cancel()
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await turn
+
+    def _respond(self, audio: np.ndarray) -> None:
+        """Answer, as a task, so it can be interrupted while it runs."""
+        self._turn = asyncio.create_task(self._handle_utterance(audio))
 
     async def _handle_utterance(self, audio: np.ndarray) -> None:
         try:
@@ -189,19 +249,32 @@ class VoiceLoop:
         stream.start()
         try:
             while True:
-                frame = self._audio_q.get()
+                frame = await asyncio.to_thread(self._audio_q.get)
                 if not self.wake.enabled:
                     await asyncio.sleep(0.5)
                     continue
-                # Don't let Jarvis's own speech re-trigger the wake word.
-                if self.speech.is_speaking:
+
+                # While Jarvis is talking, listen for being interrupted rather
+                # than ignoring the microphone. Skipping audio here is what made
+                # it impossible to cut him off mid-sentence: the pipeline has
+                # always been able to stop, but nothing was ever listening for
+                # a reason to.
+                if self.speech.is_speaking or self._answering():
+                    if self._interrupted(frame):
+                        print("[interrupted]", flush=True)
+                        await self._cut_off()
+                        audio = await asyncio.to_thread(self._record_utterance)
+                        self._respond(audio)
                     continue
+
+                self._barge = 0
                 if self.wake.feed(frame):
                     print("[wake]", flush=True)
                     self.wake.reset()
-                    audio = self._record_utterance()
-                    await self._handle_utterance(audio)
+                    audio = await asyncio.to_thread(self._record_utterance)
+                    self._respond(audio)
         finally:
+            await self._cut_off()
             stream.stop()
             stream.close()
             self.speech.close()
