@@ -4,37 +4,5 @@
   "volume_cm3": 22.29,
   "grams": 13.3,
   "stl": "data\\designs\\spidey-cuff.stl",
-  "built_at": "2026-08-29T01:35:14.642471+00:00",
-  "anchors": [
-    {
-      "name": "housing_bolt_a",
-      "kind": "hole",
-      "pos": [
-        -15,
-        32,
-        0
-      ],
-      "normal": [
-        0,
-        1,
-        0
-      ],
-      "size": 3.4
-    },
-    {
-      "name": "housing_bolt_b",
-      "kind": "hole",
-      "pos": [
-        15,
-        32,
-        0
-      ],
-      "normal": [
-        0,
-        1,
-        0
-      ],
-      "size": 3.4
-    }
-  ]
+  "built_at": "2026-09-02T18:24:37.815634+00:00"
 }

@@ -47,6 +47,12 @@ class Mesh:
     #: Edges used by only one triangle. A closed solid has none; anything else
     #: is a hole, and a slicer either refuses it or invents a repair.
     open_edges: int = 0
+    #: The raw faces, kept only when asked for. Orientation advice re-examines
+    #: every one from six directions, and re-reading the file six times to do
+    #: that would be silly. Named apart from `triangles`, which is the count --
+    #: two fields sharing a name silently leaves you with whichever was
+    #: declared last.
+    faces: list = field(default_factory=list)
 
     @property
     def size(self) -> tuple[float, float, float]:
@@ -107,7 +113,7 @@ def _key(v: tuple[float, float, float]) -> tuple[int, int, int]:
     return (round(v[0] * 1000), round(v[1] * 1000), round(v[2] * 1000))
 
 
-def read_mesh(stl_path: Path) -> Mesh | None:
+def read_mesh(stl_path: Path, keep_triangles: bool = False) -> Mesh | None:
     """Everything worth knowing about an STL, in one pass.
 
     Both flavours: OpenSCAD writes ASCII, most other tools write binary.
@@ -173,6 +179,8 @@ def read_mesh(stl_path: Path) -> Mesh | None:
     mesh.lo = tuple(lo)
     mesh.hi = tuple(hi)
     mesh.open_edges = sum(1 for n in edges.values() if n != 2)
+    if keep_triangles:
+        mesh.faces = triangles
     return mesh
 
 

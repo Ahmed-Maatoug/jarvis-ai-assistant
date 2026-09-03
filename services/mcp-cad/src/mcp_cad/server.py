@@ -119,6 +119,65 @@ async def list_tools() -> list[Tool]:
             },
         ),
         Tool(
+            name="tweak_part",
+            description=(
+                "Change one dimension of an existing part and rebuild it.\n\n"
+                "Parts are written with their dimensions as named variables at the "
+                "top, so this edits that one assignment and recompiles. Use it "
+                "instead of rewriting the whole script to move a number: rewriting "
+                "risks changing something else by accident, and loses whatever was "
+                "already correct."
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string", "description": "The part to change."},
+                    "variable": {"type": "string", "description": "e.g. 'band_od'."},
+                    "value": {"type": "number", "description": "Its new value, in mm."},
+                },
+                "required": ["name", "variable", "value"],
+            },
+        ),
+        Tool(
+            name="print_advice",
+            description=(
+                "Which way up to print a part, and whether it needs supports or a "
+                "brim.\n\n"
+                "A part can be geometrically perfect and still fail on the bed. "
+                "Orientation is the choice that decides it and a slicer will not "
+                "make it for you — the same part on its side may need scaffolding "
+                "through the middle and on its end need none."
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {"name": {"type": "string"}},
+                "required": ["name"],
+            },
+        ),
+        Tool(
+            name="fit_advice",
+            description=(
+                "What gap to leave between two parts that meet, or what fit two "
+                "real dimensions already produce.\n\n"
+                "Give hole and pin to check what you have drawn, or give one and an "
+                "intent to be told the other. Printed clearances are much larger "
+                "than machined ones, so a fit that looks right on paper binds solid "
+                "in PLA. Call this before choosing a diameter rather than after the "
+                "print fails."
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "hole_mm": {"type": "number"},
+                    "pin_mm": {"type": "number"},
+                    "intent": {
+                        "type": "string",
+                        "description": "press, snug, close running, free running or loose.",
+                    },
+                },
+            },
+        ),
+        Tool(
             name="list_designs",
             description="List parts that have been built, with their size and weight.",
             inputSchema={"type": "object", "properties": {}},
@@ -237,6 +296,102 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent | ImageConte
                     type="text", text=f"{headline}\n{report.text()}",
                 ))
         return built
+
+    if name == "tweak_part":
+        import re as _re
+
+        part = _safe_name(arguments["name"])
+        scad_path = DESIGNS / f"{part}.scad"
+        if not scad_path.is_file():
+            return [TextContent(type="text", text=f"No part called {part!r} to change.")]
+
+        source = scad_path.read_text(encoding="utf-8")
+        variable = str(arguments["variable"]).strip()
+        value = float(arguments["value"])
+        # A declaration starts either at the beginning of a line or straight
+        # after a semicolon -- parts are written "band_od = 64; band_id = 56;"
+        # with several on one line. Anchoring to line start alone meant only
+        # the first dimension on each line could ever be changed, and the rest
+        # reported as not existing.
+        pattern = _re.compile(
+            rf"(?m)(^|;)(\s*{_re.escape(variable)}\s*=\s*)([\d.]+)(\s*;)"
+        )
+        if not pattern.search(source):
+            # Lookbehind rather than a consuming prefix: findall does not
+            # overlap, so matching the ";" would eat the delimiter the next
+            # declaration on the same line needs, and list every other one.
+            names = _re.findall(
+                r"(?m)(?:(?<=^)|(?<=;))\s*([A-Za-z_]\w*)\s*=\s*[\d.]+\s*;", source
+            )
+            return [TextContent(type="text", text=(
+                f"{part} has no dimension called {variable!r}. It has: "
+                + ", ".join(sorted(set(names)))
+            ))]
+
+        was = pattern.search(source).group(3)
+        updated = pattern.sub(
+            lambda m: f"{m.group(1)}{m.group(2)}{value:g}{m.group(4)}",
+            source, count=1,
+        )
+
+        meta = _meta_path(part)
+        notes = ""
+        if meta.is_file():
+            try:
+                notes = json.loads(meta.read_text(encoding="utf-8")).get("notes", "")
+            except (json.JSONDecodeError, OSError):
+                pass
+
+        out = await _build(part, updated, notes)
+        out.insert(0, TextContent(
+            type="text", text=f"{variable}: {was} -> {value:g}mm.",
+        ))
+        # Anchors live in the metadata and survive a rebuild, but a dimension
+        # change can move the feature an anchor refers to, so it is checked
+        # again rather than assumed still right.
+        from .inspect import check
+
+        stl = DESIGNS / f"{part}.stl"
+        if stl.is_file() and meta.is_file():
+            try:
+                anchors = json.loads(meta.read_text(encoding="utf-8")).get("anchors", [])
+            except (json.JSONDecodeError, OSError):
+                anchors = []
+            report = check(stl, anchors=anchors, scad=updated)
+            if report.problems or report.notes:
+                out.append(TextContent(type="text", text=report.text()))
+        return out
+
+    if name == "print_advice":
+        from .printing import advise
+
+        part = _safe_name(arguments["name"])
+        stl = DESIGNS / f"{part}.stl"
+        if not stl.is_file():
+            return [TextContent(type="text", text=f"No part called {part!r}.")]
+        text = advise(stl).text() or "Nothing to say about how to print it."
+        return [TextContent(type="text", text=text)]
+
+    if name == "fit_advice":
+        from .fits import advise as fit_advise, hole_for, pin_for, table
+
+        hole = arguments.get("hole_mm")
+        pin = arguments.get("pin_mm")
+        intent = str(arguments.get("intent") or "").strip()
+
+        if hole is not None and pin is not None:
+            return [TextContent(type="text", text=fit_advise(float(hole), float(pin), intent))]
+        if pin is not None and intent:
+            return [TextContent(type="text", text=(
+                f"For a {intent} fit on a {float(pin):g}mm pin, make the hole "
+                f"{hole_for(float(pin), intent):.2f}mm."
+            ))]
+        if hole is not None and intent:
+            return [TextContent(type="text", text=(
+                f"For a {intent} fit in a {float(hole):g}mm hole, make the pin "
+                f"{pin_for(float(hole), intent):.2f}mm."
+            ))]
+        return [TextContent(type="text", text=table())]
 
     if name == "build_hardware":
         from .hardware import catalogue, make
